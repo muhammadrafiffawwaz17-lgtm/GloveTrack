@@ -1097,7 +1097,25 @@ window.addEventListener('online', () => {
 
 <script>
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
+  window.addEventListener("load", async () => {
+    try {
+      const cleanKey = 'glovetrack_cleaned_' + APP_VERSION;
+      if (!sessionStorage.getItem(cleanKey)) {
+        sessionStorage.setItem(cleanKey, '1');
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          const oldKeys = keys.filter(k => !k.includes('v12-0'));
+          if (oldKeys.length > 0) {
+            await Promise.all(oldKeys.map(k => caches.delete(k)));
+          }
+        }
+        const regs = await navigator.serviceWorker.getRegistrations();
+        for (const r of regs) {
+          await r.update().catch(() => {});
+        }
+      }
+    } catch (e) {}
+
     navigator.serviceWorker.register("./service-worker.js").then(reg => {
       reg.addEventListener("updatefound", () => {
         const nw = reg.installing;

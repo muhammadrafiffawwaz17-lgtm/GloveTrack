@@ -1,4 +1,4 @@
-const CACHE_NAME = 'glovetrack-pra-installed-v11-9';
+const CACHE_NAME = 'glovetrack-pra-installed-v12-0';
 const ASSETS = [
   './',
   './index.html',
@@ -10,11 +10,9 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  // Download and cache new version in background without interrupting active old version
+  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.all(ASSETS.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => {})))
-    )
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
   );
 });
 
@@ -39,29 +37,27 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Serve cached version immediately while user works; updated cache takes over after update completes
   if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) {
     event.respondWith(
-      caches.match('./index.html').then((cached) => {
-        if (cached) return cached;
-        return fetch(req, { cache: 'no-store' }).then((res) => {
+      fetch(req, { cache: 'no-store' })
+        .then((res) => {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy)).catch(() => {});
           return res;
-        });
-      })
+        })
+        .catch(() => caches.match('./index.html'))
     );
     return;
   }
 
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
+      const netFetch = fetch(req).then((res) => {
         const copy = res.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
         return res;
-      });
+      }).catch(() => cached);
+      return cached || netFetch;
     })
   );
 });
