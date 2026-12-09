@@ -179,13 +179,15 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
   <button data-page="exchange"><span class="ico">⇄</span>Penukaran Sarung Tangan</button>
   <button data-page="employees"><span class="ico">♙</span>Pengelolaan Karyawan</button>
   <button data-page="types"><span class="ico">▤</span>Jenis Sarung Tangan</button>
+  <button data-page="bulk"><span class="ico">⚡</span>Penukaran Massal</button>
+  <button data-page="reports"><span class="ico">📊</span>Laporan & Rekap</button>
   <button data-page="history"><span class="ico">◷</span>Riwayat Transaksi</button>
   <button data-page="backup"><span class="ico">⇧</span>Backup & Restore</button>
   <button data-page="settings"><span class="ico">⚙</span>Pengaturan</button>
  </nav>
  <div class="side-bottom">
   <div>GloveTrack • PRA INSTALLED</div>
-  <span class="ver-pill" id="appVersionBadge">Versi v12.2</span>
+  <span class="ver-pill" id="appVersionBadge">Versi v12.3</span>
   <div>Sinkron otomatis via Firebase Cloud.</div>
   <button type="button" class="update-btn" id="checkUpdateBtn">↻ Cek Pembaruan Aplikasi</button>
  </div>
@@ -221,7 +223,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
 <div id="toast" class="toast hidden"></div>
 
 <script>
-const APP_VERSION = 'v12.2';
+const APP_VERSION = 'v12.3';
 const KEY = 'pra_installed_glove_manager_v1';
 const SEEN_VER_KEY = 'pra_installed_seen_version';
 const id = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -235,7 +237,7 @@ const defaults = () => ({
   period: 1,
   resetCount: 0,
   seededRoster: false,
-  settings: { department: 'PRA INSTALLED' }
+  settings: { department: 'PRA INSTALLED', maxNormalQuota: 3, exceptionCycle: 3, minStockAlert: 20 }
 });
 
 const roster = [
@@ -253,7 +255,7 @@ function normalizeDb(raw) {
   data.history = Array.isArray(data.history) ? data.history : [];
   data.period = data.period || 1;
   data.resetCount = data.resetCount || 0;
-  data.settings = data.settings || { department: 'PRA INSTALLED' };
+  data.settings = Object.assign({ department: 'PRA INSTALLED', maxNormalQuota: 3, exceptionCycle: 3, minStockAlert: 20 }, data.settings || {});
 
   if (!data.seededRoster && data.employees.length === 0) {
     roster.forEach(([name, dept]) => {
@@ -375,7 +377,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.remove('hidden');clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>t.classList.add('hidden'),2800)}
 function closeModal(){document.getElementById('modalRoot').innerHTML=''}
 
-const titles={dashboard:'Dashboard',stock:'Penambahan Stok',exchange:'Penukaran Sarung Tangan',employees:'Pengelolaan Karyawan',types:'Jenis Sarung Tangan',history:'Riwayat Transaksi',backup:'Backup & Restore',settings:'Pengaturan'};
+const titles={dashboard:'Dashboard',stock:'Penambahan Stok',exchange:'Penukaran Sarung Tangan',bulk:'Penukaran Massal',reports:'Laporan & Rekap',employees:'Pengelolaan Karyawan',types:'Jenis Sarung Tangan',history:'Riwayat Transaksi',backup:'Backup & Restore',settings:'Pengaturan'};
 const isDrawerMode=()=>innerWidth<=760||(matchMedia('(orientation: landscape)').matches&&innerHeight<=540);
 function nav(p){page=p;closeModal();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));document.getElementById('topTitle').textContent=titles[p];render();if(isDrawerMode())closeSide()}
 function closeSide(){document.getElementById('sidebar').classList.remove('open');document.getElementById('overlay').classList.remove('show')}
@@ -413,7 +415,12 @@ let bars=days7.map(d=>{
   </div>`;
 }).join('');
 
-content.innerHTML=`<section class="welcome"><div><div class="tag">GLOVE MANAGEMENT SYSTEM • CLOUD</div><h1>Selamat datang di GloveTrack</h1></div><div class="glove-art">🧤</div></section>
+const minSt = getMinStock();
+const lowTypes = db.types.filter(t => t.active !== false && (+t.stock || 0) <= minSt);
+const lowAlertHtml = lowTypes.length
+  ? `<div class="notice" style="background:#fff4db;color:#9a5808;border:1px solid #f5cf87;margin-top:14px"><b>⚠️ Peringatan Stok Menipis (batas ≤ ${minSt} pasang):</b> ${lowTypes.map(t => `${esc(t.name)} (<b>${t.stock}</b> pasang)`).join(', ')}. <a href="#" onclick="event.preventDefault();go('stock')" style="color:#08488f;font-weight:700">Tambah stok sekarang →</a></div>`
+  : '';
+content.innerHTML=`<section class="welcome"><div><div class="tag">GLOVE MANAGEMENT SYSTEM • CLOUD</div><h1>Selamat datang di GloveTrack</h1></div><div class="glove-art">🧤</div></section>${lowAlertHtml}
 <div class="section-head"><h2>Ringkasan Operasional</h2><span class="muted">Periode reset ke-${db.period}</span></div>
 <div class="cards">
 <div class="stat"><div class="stat-top">Total Stok <span class="stat-icon">📦</span></div><strong>${total}</strong><small>Pasang sarung tangan tersedia</small></div>
@@ -426,7 +433,7 @@ content.innerHTML=`<section class="welcome"><div><div class="tag">GLOVE MANAGEME
 <div class="panel"><div class="panel-head"><h3>Distribusi Stok</h3><span class="muted">${total} pasang</span></div><div class="stock-list">${stock}</div></div></div>
 <div class="section-head"><h2>Aktivitas Terbaru</h2><button class="btn light" onclick="go('history')">Lihat semua</button></div>
 <div class="panel">${table(['Tanggal','Aktivitas','Karyawan / Jenis','Jumlah','Status'],recent.map(x=>`<tr><td>${fmt(x.date)}</td><td>${esc(displayKind(x))}</td><td>${esc(x.person||x.typeName||'-')}</td><td>${x.qty||1}</td><td><span class="pill">${esc(x.status||'Berhasil')}</span></td></tr>`).join(''))}</div>
-<div class="section-head"><h2>Aksi Cepat</h2></div><div class="quick"><button class="btn cyan" onclick="go('stock')">＋ Tambah Stok</button><button class="btn" onclick="go('exchange')">⇄ Penukaran</button><button class="btn light" onclick="go('employees')">＋ Tambah Karyawan</button></div>`;
+<div class="section-head"><h2>Aksi Cepat</h2></div><div class="quick"><button class="btn cyan" onclick="go('stock')">＋ Tambah Stok</button><button class="btn" onclick="go('exchange')">⇄ Penukaran</button><button class="btn light" onclick="go('bulk')">⚡ Penukaran Massal</button><button class="btn light" onclick="go('reports')">📊 Laporan & Rekap</button></div>`;
 }
 
 function displayKind(x) {
@@ -442,10 +449,15 @@ function stockPage(){content.innerHTML=heading('Penambahan Stok','Catat stok mas
 document.getElementById('stockForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target),t=db.types.find(x=>x.id===f.get('type')),q=+f.get('qty');if(!t||q<1)return;t.stock=(+t.stock||0)+q;db.history.push({id:id(),kind:'Penambahan stok',date:new Date().toISOString(),typeName:t.name,typeId:t.id,qty:q,note:f.get('note'),status:'Berhasil'});await save();toast('Stok berhasil ditambahkan');stockPage()};
 }
 
+function getMaxQuota(){ return Math.max(1, +(db.settings?.maxNormalQuota ?? 3) || 3); }
+function getExceptionCycle(){ return Math.max(1, +(db.settings?.exceptionCycle ?? 3) || 3); }
+function getMinStock(){ return Math.max(0, +(db.settings?.minStockAlert ?? 20) || 20); }
+
 function getQuotaNameClass(emp) {
   if (emp.ruleMode === 'free') return 'name-green';
-  const rem = Math.max(0, 3 - (emp.normalUsed || 0));
-  if (rem === 3) return 'name-green';
+  const maxQ = getMaxQuota();
+  const rem = Math.max(0, maxQ - (emp.normalUsed || 0));
+  if (rem === maxQ) return 'name-green';
   if (rem === 1) return 'name-yellow';
   if (rem === 0) return 'name-red';
   return '';
@@ -488,13 +500,14 @@ function renderQuotaSection() {
     <span><i class="q-dot" style="background:#df5364"></i>Habis 0 (Merah)</span>
   </div>`;
 
+  const maxQ = getMaxQuota();
   const rows = filtered.map(e => {
     const cls = getQuotaNameClass(e);
     return `<tr>
       <td><b class="${cls}">${esc(e.name)}</b></td>
       <td>${esc(e.dept || 'PRA INSTALLED')}</td>
-      <td>${e.ruleMode === 'free' ? 'Tidak dibatasi' : (e.normalUsed || 0) + '/3'}</td>
-      <td><b>${e.ruleMode === 'free' ? '∞' : Math.max(0, 3 - (e.normalUsed || 0))}</b></td>
+      <td>${e.ruleMode === 'free' ? 'Tidak dibatasi' : (e.normalUsed || 0) + '/' + maxQ}</td>
+      <td><b>${e.ruleMode === 'free' ? '∞' : Math.max(0, maxQ - (e.normalUsed || 0))}</b></td>
       <td>${e.ruleMode === 'free' ? 'Tidak dibatasi' : (e.exceptionUsed ? 'Sudah digunakan' : 'Tersedia')}</td>
     </tr>`;
   }).join('');
@@ -557,7 +570,8 @@ function exchangePage(){
   const free=emp.ruleMode==='free';
   if(!free&&mode==='freeTake'){toast('Pengambilan hanya tersedia untuk karyawan dengan aturan bebas');return}
   if(free&&mode==='exception')mode='freeTake';
-  if(!free&&mode==='normal'&&(emp.normalUsed||0)>=3){toast('Batas 3 Penukaran periode ini telah tercapai');return}
+  const maxQ = getMaxQuota();
+  if(!free&&mode==='normal'&&(emp.normalUsed||0)>=maxQ){toast('Batas ' + maxQ + ' Penukaran periode ini telah tercapai');return}
   if(!free&&mode==='exception'&&emp.exceptionUsed){toast('Jatah Tanpa penukaran belum tersedia');return}
   t.stock-=qty;
   if(!free&&mode==='normal')emp.normalUsed=(emp.normalUsed||0)+1;
@@ -634,23 +648,78 @@ function typeForm(tid=''){
 }
 async function toggleType(tid){let t=db.types.find(x=>x.id===tid);t.active=t.active===false;await save();typesPage()}
 
+let histFilters = { q: '', group: '', kind: '', from: '', to: '' };
+function getEmpGroupByNameOrId(empId, name){
+  const byId = empId ? db.employees.find(e=>e.id===empId) : null;
+  if(byId) return (byId.dept||'PRA INSTALLED').trim();
+  const byName = name ? db.employees.find(e=>e.name===name) : null;
+  return byName ? (byName.dept||'PRA INSTALLED').trim() : '';
+}
+function getFilteredHistory(){
+  return [...db.history].reverse().filter(x => {
+    const label = displayKind(x);
+    const grp = getEmpGroupByNameOrId(x.employeeId, x.person);
+    if(histFilters.q){
+      const needle = histFilters.q.toLowerCase();
+      const hay = [x.person, x.typeName, label, x.note, grp].filter(Boolean).join(' ').toLowerCase();
+      if(!hay.includes(needle)) return false;
+    }
+    if(histFilters.group && grp !== histFilters.group) return false;
+    if(histFilters.kind && label !== histFilters.kind) return false;
+    if(histFilters.from){
+      const dStr = (x.date||'').slice(0,10);
+      if(dStr < histFilters.from) return false;
+    }
+    if(histFilters.to){
+      const dStr = (x.date||'').slice(0,10);
+      if(dStr > histFilters.to) return false;
+    }
+    return true;
+  });
+}
 function historyPage(){
- const rows = [...db.history].reverse().map(x => {
+ const groups = [...new Set(db.employees.map(e=>(e.dept||'PRA INSTALLED').trim()))];
+ const filtered = getFilteredHistory();
+ const rows = filtered.map(x => {
    const label = displayKind(x);
+   const grp = getEmpGroupByNameOrId(x.employeeId, x.person);
    const detail = x.mode === 'exception' ? 'Tanpa penukaran' : x.mode === 'normal' ? 'Penukaran' : x.mode === 'freeTake' ? 'Pengambilan' : (x.note || '-');
    const canDelete = x.kind !== 'Reset periode';
    return `<tr>
      <td>${fmt(x.date)}</td>
      <td>${esc(label)}</td>
      <td>${esc(x.person||'-')}</td>
+     <td>${esc(grp||'-')}</td>
      <td>${esc(x.typeName||'-')}</td>
      <td><b>${x.qty||0}</b></td>
      <td>${esc(detail)}</td>
      <td>${canDelete ? `<button class="btn danger" style="padding:6px 10px;font-size:11px" onclick="deleteTransaction('${x.id}')">Hapus</button>` : '-'}</td>
    </tr>`;
  }).join('');
- content.innerHTML=heading('Riwayat Transaksi','Hapus transaksi jika terjadi kesalahan input; stok dan kuota akan otomatis dikembalikan.')+
- `<div class="panel"><div class="panel-head"><h3>Daftar Transaksi</h3><button class="btn light" onclick="exportCSV()">Unduh CSV</button></div>${table(['Tanggal','Aktivitas','Karyawan','Jenis Sarung Tangan','Jumlah','Detail','Aksi'],rows)}</div>`;
+ content.innerHTML=heading('Riwayat Transaksi','Cari nama karyawan, saring kelompok, jenis aktivitas, atau rentang tanggal.')+
+ `<div class="panel" style="margin-bottom:14px"><div class="form-grid">
+   <div class="field"><label>Cari Nama / Jenis / Catatan</label><input id="fHistQ" value="${esc(histFilters.q)}" placeholder="Ketik nama karyawan atau jenis..."></div>
+   <div class="field"><label>Kelompok</label><select id="fHistGroup"><option value="">Semua Kelompok</option>${groups.map(g=>`<option value="${esc(g)}" ${histFilters.group===g?'selected':''}>${esc(g)}</option>`).join('')}</select></div>
+   <div class="field"><label>Jenis Aktivitas</label><select id="fHistKind"><option value="">Semua Aktivitas</option>${['Penukaran','Tanpa penukaran','Pengambilan','Penambahan stok','Reset periode'].map(k=>`<option value="${esc(k)}" ${histFilters.kind===k?'selected':''}>${esc(k)}</option>`).join('')}</select></div>
+   <div class="field"><label>Dari Tanggal</label><input type="date" id="fHistFrom" value="${esc(histFilters.from)}"></div>
+   <div class="field"><label>Sampai Tanggal</label><input type="date" id="fHistTo" value="${esc(histFilters.to)}"></div>
+   <div class="field" style="align-self:end"><div class="actions"><button type="button" class="btn light" id="btnResetHistFilter">Reset Filter</button></div></div>
+ </div></div>`+
+ `<div class="panel"><div class="panel-head"><h3>Daftar Transaksi (${filtered.length})</h3><button class="btn light" onclick="exportCSV()">Unduh CSV</button></div>${table(['Tanggal','Aktivitas','Karyawan','Kelompok','Jenis Sarung Tangan','Jumlah','Detail','Aksi'],rows)}</div>`;
+ const bindF = () => {
+   histFilters.q = document.getElementById('fHistQ').value.trim();
+   histFilters.group = document.getElementById('fHistGroup').value;
+   histFilters.kind = document.getElementById('fHistKind').value;
+   histFilters.from = document.getElementById('fHistFrom').value;
+   histFilters.to = document.getElementById('fHistTo').value;
+   historyPage();
+ };
+ document.getElementById('fHistQ').onchange = bindF;
+ document.getElementById('fHistGroup').onchange = bindF;
+ document.getElementById('fHistKind').onchange = bindF;
+ document.getElementById('fHistFrom').onchange = bindF;
+ document.getElementById('fHistTo').onchange = bindF;
+ document.getElementById('btnResetHistFilter').onclick = () => { histFilters={q:'',group:'',kind:'',from:'',to:''}; historyPage(); };
 }
 
 async function deleteTransaction(txId) {
@@ -687,18 +756,191 @@ function backupPage(){content.innerHTML=heading('Backup & Restore','Simpan salin
 function download(blob,name){let a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
 function backup(){download(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),'glovetrack-backup-'+new Date().toISOString().slice(0,10)+'.json');toast('Backup JSON dibuat')}
 function restore(){let f=document.getElementById('restoreFile').files[0];if(!f){toast('Pilih file backup terlebih dahulu');return}let r=new FileReader();r.onload=async ()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.employees)||!Array.isArray(x.types)||!Array.isArray(x.history))throw Error();if(!confirm('Ganti seluruh data saat ini di cloud dengan isi backup?'))return;db=normalizeDb(x);await save();nav('dashboard');toast('Data berhasil dipulihkan & disinkronkan')}catch(e){toast('File backup tidak valid')}};r.readAsText(f)}
-function settingsPage(){content.innerHTML=heading('Pengaturan','Atur periode reset kuota penukaran.')+`<div class="panel form-panel"><div class="notice">Reset periode mengembalikan kuota Penukaran semua karyawan menjadi 0/3. Setiap reset ketiga, jatah Tanpa penukaran tersedia kembali.</div><h3>Periode Penukaran</h3><p class="muted">Periode aktif: <b>${db.period}</b> • Total reset tercatat: <b>${db.resetCount||0}</b></p><button class="btn cyan" onclick="resetPeriod()">↻ Mulai Periode Reset Berikutnya</button><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Identitas, Versi & Pembaruan</h3><p class="muted">GloveTrack — PRA INSTALLED • <b>${esc(APP_VERSION)}</b></p><p style="margin:8px 0 12px"><button type="button" class="btn light" onclick="checkAppUpdate(false)">↻ Cek & Terapkan Pembaruan</button></p><p class="muted">Akun aktif: <b>${esc(currentUser?.email || (isOfflineLocal ? 'Mode Lokal (Offline)' : '-'))}</b></p><p class="muted">Penyimpanan: ${isOfflineLocal ? 'LocalStorage Perangkat (Mode Offline)' : 'Firebase Firestore Cloud (Sinkronisasi otomatis antarperangkat)'}.</p></div>`}
-async function resetPeriod(){if(!confirm('Mulai periode baru? Kuota Penukaran semua karyawan akan direset.'))return;db.period=(db.period||1)+1;db.resetCount=(db.resetCount||0)+1;db.employees.forEach(e=>{e.normalUsed=0;if(db.resetCount%3===0)e.exceptionUsed=false});db.history.push({id:id(),kind:'Reset periode',date:new Date().toISOString(),qty:0,status:'Berhasil',note:'Periode '+db.period});await save();settingsPage();toast('Periode baru dimulai')}
+function settingsPage(){
+ const maxQ = getMaxQuota();
+ const exCycle = getExceptionCycle();
+ const minSt = getMinStock();
+ content.innerHTML=heading('Pengaturan','Atur periode reset, aturan kuota penukaran, dan batas stok minimum.')+
+ `<div class="panel form-panel">
+   <div class="notice">Reset periode mengembalikan kuota Penukaran semua karyawan menjadi 0/${maxQ}. Setiap reset ke-${exCycle}, jatah Tanpa penukaran tersedia kembali.</div>
+   <h3>Aturan Kuota & Peringatan Stok</h3>
+   <form id="rulesForm"><div class="form-grid">
+     <div class="field"><label>Maks. Penukaran per Periode (aturan terbatas)</label><input type="number" name="maxNormalQuota" min="1" max="50" value="${maxQ}" required></div>
+     <div class="field"><label>Siklus Reset Tanpa Penukaran (per X reset)</label><input type="number" name="exceptionCycle" min="1" max="24" value="${exCycle}" required></div>
+     <div class="field full"><label>Batas Peringatan Stok Minimum (pasang)</label><input type="number" name="minStockAlert" min="0" max="10000" value="${minSt}" required></div>
+   </div><p style="margin:14px 0 0"><button class="btn cyan">Simpan Aturan</button></p></form>
+   <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+   <h3>Periode Penukaran</h3>
+   <p class="muted">Periode aktif: <b>${db.period}</b> • Total reset tercatat: <b>${db.resetCount||0}</b></p>
+   <button class="btn" onclick="resetPeriod()">↻ Mulai Periode Reset Berikutnya</button>
+   <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+   <h3>Identitas, Versi & Pembaruan</h3>
+   <p class="muted">GloveTrack — PRA INSTALLED • <b>${esc(APP_VERSION)}</b></p>
+   <p style="margin:8px 0 12px"><button type="button" class="btn light" onclick="checkAppUpdate(false)">↻ Cek & Terapkan Pembaruan</button></p>
+   <p class="muted">Akun aktif: <b>${esc(currentUser?.email || (isOfflineLocal ? 'Mode Lokal (Offline)' : '-'))}</b></p>
+   <p class="muted">Penyimpanan: ${isOfflineLocal ? 'LocalStorage Perangkat (Mode Offline)' : 'Firebase Firestore Cloud (Sinkronisasi otomatis antarperangkat)'}.</p>
+ </div>`;
+ document.getElementById('rulesForm').onsubmit=async e=>{
+   e.preventDefault();
+   const f=new FormData(e.target);
+   db.settings.maxNormalQuota=Math.max(1,+f.get('maxNormalQuota')||3);
+   db.settings.exceptionCycle=Math.max(1,+f.get('exceptionCycle')||3);
+   db.settings.minStockAlert=Math.max(0,+f.get('minStockAlert')||0);
+   await save();
+   toast('Aturan kuota & batas stok diperbarui');
+   settingsPage();
+ };
+}
+async function resetPeriod(){
+ const maxQ=getMaxQuota(), exCycle=getExceptionCycle();
+ if(!confirm('Mulai periode baru? Kuota Penukaran semua karyawan akan direset.'))return;
+ db.period=(db.period||1)+1;db.resetCount=(db.resetCount||0)+1;
+ db.employees.forEach(e=>{e.normalUsed=0;if(db.resetCount%exCycle===0)e.exceptionUsed=false});
+ db.history.push({id:id(),kind:'Reset periode',date:new Date().toISOString(),qty:0,status:'Berhasil',note:'Periode '+db.period+' (batas '+maxQ+')'});
+ await save();settingsPage();toast('Periode baru dimulai')
+}
+
+function bulkPage(){
+ const em = db.employees;
+ const types = db.types.filter(t=>t.active!==false);
+ const groups = [...new Set(em.map(e => (e.dept || 'PRA INSTALLED').trim()))];
+ content.innerHTML=heading('Penukaran Massal','Pilih kelompok dan centang beberapa karyawan untuk memproses penukaran/pengambilan sekaligus.')+
+ `<div class="panel form-panel"><form id="bulkForm"><div class="form-grid">
+   <div class="field"><label>Kelompok</label><select id="bulkGroup" required><option value="">-- Pilih Kelompok --</option>${groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('')}<option value="__ALL__">Semua Kelompok</option></select></div>
+   <div class="field"><label>Jenis Sarung Tangan</label><select name="type" required>${types.map(t=>`<option value="${t.id}">${esc(t.name)} (stok: ${t.stock})</option>`).join('')}</select></div>
+   <div class="field"><label>Mode Aktivitas</label><select name="mode"><option value="normal">Penukaran (potong kuota standar)</option><option value="freeTake">Pengambilan bebas (khusus aturan bebas)</option></select></div>
+   <div class="field"><label>Jumlah per Karyawan (pasang)</label><input name="qty" type="number" min="1" step="1" value="1" required></div>
+   <div class="field full"><label>Catatan</label><input name="note" placeholder="Contoh: Penukaran shift pagi"></div>
+ </div>
+ <div style="margin-top:14px">
+   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+     <label style="font-size:12px;font-weight:800;color:#59677e">Pilih Karyawan (<span id="bulkSelCount">0</span> dipilih)</label>
+     <div class="actions"><button type="button" class="btn light" id="bulkSelectAll">Pilih Semua</button><button type="button" class="btn light" id="bulkClearAll">Bersihkan</button></div>
+   </div>
+   <div id="bulkEmpList" class="panel" style="max-height:240px;overflow:auto;padding:10px"><div class="empty">Pilih kelompok terlebih dahulu.</div></div>
+ </div>
+ <p style="margin:18px 0 0"><button class="btn cyan">Proses Penukaran Massal</button></p></form></div>`;
+
+ const grpEl = document.getElementById('bulkGroup');
+ const listEl = document.getElementById('bulkEmpList');
+ const cntEl = document.getElementById('bulkSelCount');
+ const syncCnt = () => { cntEl.textContent = listEl.querySelectorAll('input[type="checkbox"]:checked').length; };
+
+ grpEl.onchange = () => {
+   const g = grpEl.value;
+   if(!g){ listEl.innerHTML = '<div class="empty">Pilih kelompok terlebih dahulu.</div>'; syncCnt(); return; }
+   const rows = g==='__ALL__' ? em : em.filter(e=>(e.dept||'PRA INSTALLED').trim()===g);
+   listEl.innerHTML = rows.map(e => `<label style="display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid #eef4fb;font-size:12px;cursor:pointer">
+     <input type="checkbox" value="${e.id}"> <b>${esc(e.name)}</b> <span class="muted">(${esc(e.dept||'PRA INSTALLED')} • ${e.ruleMode==='free'?'Bebas':'Kuota '+(e.normalUsed||0)+'/'+getMaxQuota()})</span>
+   </label>`).join('') || '<div class="empty">Tidak ada karyawan.</div>';
+   listEl.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.onchange = syncCnt);
+   syncCnt();
+ };
+ document.getElementById('bulkSelectAll').onclick = () => { listEl.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=true); syncCnt(); };
+ document.getElementById('bulkClearAll').onclick = () => { listEl.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false); syncCnt(); };
+
+ document.getElementById('bulkForm').onsubmit = async ev => {
+   ev.preventDefault();
+   const checkedIds = [...listEl.querySelectorAll('input[type="checkbox"]:checked')].map(cb=>cb.value);
+   if(!checkedIds.length){ toast('Centang minimal satu karyawan'); return; }
+   const f = new FormData(ev.target);
+   const t = db.types.find(x=>x.id===f.get('type'));
+   const mode = f.get('mode');
+   const qty = Math.max(1, Math.floor(+f.get('qty')||1));
+   const note = f.get('note') || 'Penukaran massal';
+   if(!t){ toast('Jenis sarung tangan tidak valid'); return; }
+   const totalNeeded = qty * checkedIds.length;
+   if(t.stock < totalNeeded){ toast('Stok tidak cukup (butuh ' + totalNeeded + ' pasang, tersedia ' + t.stock + ')'); return; }
+
+   const maxQ = getMaxQuota();
+   let processed = 0, skipped = 0;
+   for(const eid of checkedIds){
+     const emp = db.employees.find(x=>x.id===eid);
+     if(!emp) continue;
+     const free = emp.ruleMode === 'free';
+     if(mode === 'freeTake' && !free){ skipped++; continue; }
+     if(!free && (emp.normalUsed||0) >= maxQ){ skipped++; continue; }
+     t.stock -= qty;
+     if(!free) emp.normalUsed = (emp.normalUsed||0) + 1;
+     const kind = (free && mode === 'freeTake') ? 'Pengambilan' : 'Penukaran';
+     db.history.push({id:id(),kind,date:new Date().toISOString(),person:emp.name,employeeId:emp.id,typeName:t.name,typeId:t.id,qty,status:'Berhasil',mode:kind==='Pengambilan'?'freeTake':'normal',ruleAtTransaction:free?'free':'standard',note});
+     processed++;
+   }
+   await save();
+   toast(`Selesai: ${processed} diproses` + (skipped ? `, ${skipped} dilewati (kuota/aturan)` : ''));
+   bulkPage();
+ };
+}
+
+function getGroupSummaryRows(){
+  const groups = [...new Set(db.employees.map(e=>(e.dept||'PRA INSTALLED').trim()))];
+  return groups.map(g => {
+    const members = db.employees.filter(e=>(e.dept||'PRA INSTALLED').trim()===g);
+    const txItems = db.history.filter(x => {
+      if(x.kind === 'Penambahan stok' || x.kind === 'Reset periode') return false;
+      return getEmpGroupByNameOrId(x.employeeId, x.person) === g;
+    });
+    const totalPairs = txItems.reduce((s,x)=>s+(+x.qty||0),0);
+    const normalCount = txItems.filter(x=>displayKind(x)==='Penukaran').length;
+    const excCount = txItems.filter(x=>displayKind(x)==='Tanpa penukaran').length;
+    const freeCount = txItems.filter(x=>displayKind(x)==='Pengambilan').length;
+    return { group: g, members: members.length, totalPairs, normalCount, excCount, freeCount };
+  });
+}
+
+function reportsPage(){
+ const rows = getGroupSummaryRows();
+ const tableHtml = table(
+   ['Kelompok','Karyawan','Total Pasang Keluar','Penukaran','Tanpa Penukaran','Pengambilan'],
+   rows.map(r=>`<tr><td><b>${esc(r.group)}</b></td><td>${r.members}</td><td><b>${r.totalPairs}</b> pasang</td><td>${r.normalCount}</td><td>${r.excCount}</td><td>${r.freeCount}</td></tr>`).join('')
+ );
+ content.innerHTML=heading('Laporan & Rekap','Rekap penggunaan sarung tangan per kelompok untuk periode aktif (' + db.period + ').',
+   `<div class="actions"><button class="btn cyan" onclick="exportExcelXLS()">⇩ Unduh Excel (.xls)</button><button class="btn light" onclick="exportCSV()">Unduh CSV</button></div>`) +
+   `<div class="panel">${tableHtml}</div>`;
+}
+
+function exportExcelXLS(){
+ const rows = getGroupSummaryRows();
+ const escXml = v => String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ let xml = `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Worksheet ss:Name="Rekap Per Kelompok">
+  <Table>
+   <Row>
+    <Cell><Data ss:Type="String">Kelompok</Data></Cell>
+    <Cell><Data ss:Type="String">Jumlah Karyawan</Data></Cell>
+    <Cell><Data ss:Type="String">Total Pasang Keluar</Data></Cell>
+    <Cell><Data ss:Type="String">Penukaran</Data></Cell>
+    <Cell><Data ss:Type="String">Tanpa Penukaran</Data></Cell>
+    <Cell><Data ss:Type="String">Pengambilan</Data></Cell>
+   </Row>
+   ${rows.map(r=>`<Row>
+    <Cell><Data ss:Type="String">${escXml(r.group)}</Data></Cell>
+    <Cell><Data ss:Type="Number">${r.members}</Data></Cell>
+    <Cell><Data ss:Type="Number">${r.totalPairs}</Data></Cell>
+    <Cell><Data ss:Type="Number">${r.normalCount}</Data></Cell>
+    <Cell><Data ss:Type="Number">${r.excCount}</Data></Cell>
+    <Cell><Data ss:Type="Number">${r.freeCount}</Data></Cell>
+   </Row>`).join('')}
+  </Table>
+ </Worksheet>
+</Workbook>`;
+ download(new Blob([xml], {type:'application/vnd.ms-excel;charset=utf-8'}), 'glovetrack-rekap-periode-' + db.period + '.xls');
+ toast('File Excel (.xls) berhasil diunduh');
+}
+
 function render(){
   try {
-    ({dashboard,stock:stockPage,exchange:exchangePage,employees:employeesPage,types:typesPage,history:historyPage,backup:backupPage,settings:settingsPage}[page]||dashboard)();
+    ({dashboard,stock:stockPage,exchange:exchangePage,bulk:bulkPage,reports:reportsPage,employees:employeesPage,types:typesPage,history:historyPage,backup:backupPage,settings:settingsPage}[page]||dashboard)();
   } catch (err) {
     console.error('Render error:', err);
     const el = document.getElementById('content');
     if (el) el.innerHTML = '<div class="panel"><h3>Terjadi kesalahan tampilan</h3><p class="muted">' + esc(err.message) + '</p><button class="btn cyan" onclick="location.reload()">Muat Ulang</button></div>';
   }
 }
-window.go=nav;window.closeModal=closeModal;window.setQuotaGroup=setQuotaGroup;window.employeeForm=employeeForm;window.deleteEmployee=deleteEmployee;window.deleteTransaction=deleteTransaction;window.typeForm=typeForm;window.toggleType=toggleType;window.backup=backup;window.restore=restore;window.resetPeriod=resetPeriod;window.exportCSV=exportCSV;window.checkAppUpdate=checkAppUpdate;
+window.go=nav;window.closeModal=closeModal;window.setQuotaGroup=setQuotaGroup;window.employeeForm=employeeForm;window.deleteEmployee=deleteEmployee;window.deleteTransaction=deleteTransaction;window.typeForm=typeForm;window.toggleType=toggleType;window.backup=backup;window.restore=restore;window.resetPeriod=resetPeriod;window.exportCSV=exportCSV;window.exportExcelXLS=exportExcelXLS;window.checkAppUpdate=checkAppUpdate;
 
 document.getElementById('logoutBtn').onclick = async () => {
   if (isOfflineLocal) {
@@ -1109,7 +1351,7 @@ if ("serviceWorker" in navigator) {
         localStorage.setItem(cleanKey, '1');
         if ('caches' in window) {
           const keys = await caches.keys();
-          await Promise.all(keys.filter(k => !k.includes('v12-2')).map(k => caches.delete(k)));
+          await Promise.all(keys.filter(k => !k.includes('v12-3')).map(k => caches.delete(k)));
         }
         const regs = await navigator.serviceWorker.getRegistrations();
         for (const r of regs) {
