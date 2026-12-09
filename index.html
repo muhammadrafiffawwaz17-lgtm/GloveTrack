@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GloveTrack – PRA INSTALLED</title>
+<style>
+:root{--navy:#082c69;--navy2:#104b91;--cyan:#16b9ef;--cyan2:#e0f3ff;--ink:#142b4f;--muted:#667f9e;--bg:#edf4fc;--white:#fff;--line:#d8e6f5;--green:#16a477;--red:#df5364;--shadow:0 14px 34px rgba(8,44,105,.10)}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:radial-gradient(ellipse at 90% 0%,#e2f1ff 0%,transparent 38%),var(--bg);color:var(--ink);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{min-height:100vh;min-height:100dvh;width:100%}.sidebar{position:fixed;inset:0 auto 0 0;width:258px;max-height:100vh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(180deg,#073477,#061f4d);color:#fff;padding:22px 16px;z-index:30;transition:transform .25s,width .25s;display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:#3e75b8 #08295d}
+.sidebar::-webkit-scrollbar{width:7px}.sidebar::-webkit-scrollbar-thumb{background:#3e75b8;border-radius:8px}
+.brand{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 8px 22px;text-align:center}.brand img{width:150px;height:150px;object-fit:contain;border-radius:20px;background:#fff;box-shadow:0 8px 22px #06152d55}.brand b{font-size:18px;letter-spacing:.2px}.brand small{display:block;color:#9fb2d2;font-size:10px;letter-spacing:1.4px}.nav-label{color:#7386a8;font-size:10px;font-weight:800;letter-spacing:1.5px;padding:10px 12px}.nav{display:grid;gap:5px;flex:none;padding-bottom:10px}.nav button{color:#c5d0e3;background:transparent;text-align:left;padding:11px 13px;border-radius:10px;display:flex;align-items:center;gap:12px;font-weight:600;min-height:42px;transition:background .18s,color .18s,transform .18s}.nav button:hover{transform:translateX(2px)}.nav button:hover,.nav button.active{background:rgba(25,199,220,.14);color:#fff}.nav button.active{background:linear-gradient(90deg,#078bd0,#10b8e5);box-shadow:inset 3px 0 #a9f2ff,0 6px 16px #001b4530}.nav .ico{width:20px;text-align:center;font-size:17px}.side-bottom{margin-top:14px;flex:none;padding:14px 12px;color:#8799b8;font-size:11px;border-top:1px solid #263657}
+.main{margin-left:258px;min-height:100vh;min-height:100dvh;transition:margin .25s}.topbar{height:72px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:12px;position:sticky;top:0;z-index:20;box-shadow:0 4px 18px rgba(8,44,105,.045);backdrop-filter:blur(12px)}.hamb{width:42px;height:42px;border-radius:12px;background:#e4f1ff;color:var(--navy);font-size:21px;font-weight:800;display:grid;place-items:center;flex:none;border:1px solid #d8eaff;box-shadow:0 4px 12px rgba(8,44,105,.07);transition:.2s}.hamb:hover{background:#d7ebff;transform:translateY(-1px)}.top-title{font-weight:800;font-size:16px}.top-sub{font-size:11px;color:var(--muted)}.top-spacer{flex:1}.status{background:#e8faf5;color:#138b68;border-radius:30px;padding:7px 11px;font-size:11px;font-weight:700;white-space:nowrap}.status.syncing{background:#fff6e5;color:#a86b10}.status.err{background:#ffecee;color:#c63b4b}
+.content{padding:24px 28px 50px;width:100%;max-width:none;margin:0}.welcome{border-radius:20px;padding:25px 28px;background:linear-gradient(115deg,#06285f 0%,#0754a4 58%,#0797d0 100%);border:1px solid #3ca9e8;color:#fff;display:flex;align-items:center;justify-content:space-between;overflow:hidden;position:relative;box-shadow:0 16px 34px rgba(8,66,139,.18);min-height:164px}.welcome:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 80% 45%,#64dfff35 0,transparent 27%),linear-gradient(125deg,transparent 55%,#ffffff12 55.2%,transparent 56%);pointer-events:none}.welcome:after{content:"";position:absolute;width:310px;height:310px;border:1px solid #b8e8ff30;border-radius:50%;right:70px;top:-115px;box-shadow:0 0 0 28px #b8e8ff0d,0 0 0 58px #b8e8ff08}.welcome h1{font-size:clamp(23px,3vw,31px);margin:0 0 6px;letter-spacing:-.7px;text-shadow:0 3px 12px #001a3d35}.welcome .tag{color:#79eaff;font-size:11px;font-weight:900;letter-spacing:2.5px;margin-bottom:8px;text-shadow:0 2px 8px #001a3d55}.glove-art{font-size:82px;filter:drop-shadow(0 12px 15px #001b4566);margin:0 28px;z-index:1}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:26px 0 14px;gap:12px}.section-head h2{font-size:16px;margin:0}.muted{color:var(--muted)}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px}.stat{background:#fff;border:1px solid #dce9f7;border-radius:16px;padding:18px;box-shadow:0 7px 22px rgba(8,44,105,.055);transition:transform .2s,box-shadow .2s}.stat:hover,.panel:hover{box-shadow:0 12px 28px rgba(8,44,105,.10)}.stat-top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px;font-weight:650}.stat-icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#dff5ff,#c8ebff);color:#0754a4;box-shadow:inset 0 0 0 1px #c1e7ff;font-size:18px}.stat strong{display:block;font-size:27px;margin:12px 0 2px;letter-spacing:-.8px}.stat small{color:var(--muted);font-size:11px}
+.two-col{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}.panel{background:#fff;border:1px solid #dce9f7;border-radius:16px;padding:19px;box-shadow:0 7px 22px rgba(8,44,105,.055);min-width:0;overflow:hidden;transition:transform .2s,box-shadow .2s}.panel h3{margin:0;font-size:14px}.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:17px;gap:10px}
+.chart-wrap{padding-bottom:26px;overflow:hidden}.chart{height:185px;display:flex;align-items:flex-end;gap:8px;padding:16px 4px 0;border-bottom:1px solid var(--line);overflow:visible}.bar-group{height:100%;flex:1;min-width:0;display:flex;align-items:flex-end;justify-content:center;gap:4px;position:relative}.bar-col{height:100%;flex:1;max-width:22px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.bar-val{font-size:9px;font-weight:700;color:var(--muted);line-height:1.1;margin-bottom:3px}.bar{width:100%;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#16b9ef,#0877cf);min-height:4px;max-height:100%;transition:height .25s}.bar.alt{background:#a8b8d1}.bar-label{position:absolute;bottom:-22px;font-size:10px;color:var(--muted);white-space:nowrap}.legend{display:flex;gap:15px;font-size:10px;color:var(--muted)}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:var(--cyan)}.dot.alt{background:#a8b8d1}
+.stock-list{display:grid;gap:15px}.stock-row{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:12px}.track{height:8px;background:#e6f0fb;border-radius:10px;overflow:hidden;grid-column:1/-1}.track span{height:100%;display:block;background:linear-gradient(90deg,#0877cf,#19c8ee);border-radius:10px}.quick{display:flex;gap:10px;flex-wrap:wrap}.btn{border-radius:10px;padding:10px 14px;background:var(--navy);color:#fff;font-weight:700;font-size:12px;box-shadow:0 4px 10px rgba(8,44,105,.10);transition:transform .18s,filter .18s}.btn:hover{transform:translateY(-1px);filter:brightness(1.04)}.btn.cyan{background:linear-gradient(120deg,#16b9ef,#0789d4);color:#fff}.btn.light{background:#edf4fa;color:var(--navy)}.btn.danger{background:#fff0f1;color:#c63b4b}.btn:disabled{opacity:.45;cursor:not-allowed}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th{text-align:left;color:#8290a5;font-size:10px;letter-spacing:.7px;text-transform:uppercase;font-weight:800;padding:11px 10px;border-bottom:1px solid var(--line);background:#f3f8fe}td{padding:12px 10px;border-bottom:1px solid #e9f1fa;font-size:12px}tr:last-child td{border-bottom:0}.pill{display:inline-block;border-radius:30px;padding:4px 8px;font-size:10px;font-weight:800;background:#e7f9f3;color:#168766}.pill.warn{background:#fff5e5;color:#ad7414}.pill.off{background:#f0f2f6;color:#778397}
+.page-title{display:flex;align-items:end;justify-content:space-between;margin:4px 0 22px;gap:12px}.page-title h1{font-size:24px;margin:0 0 4px}.page-title p{margin:0;color:var(--muted);font-size:12px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.field{display:grid;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:11px;font-weight:800;color:#59677e}.field input,.field select,.field textarea{width:100%;padding:11px 12px;border:1px solid #dfe6ef;border-radius:10px;background:#fff;color:var(--ink);outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #19c7dc20}.actions{display:flex;gap:8px;flex-wrap:wrap}.form-panel{max-width:860px}.empty{text-align:center;color:var(--muted);padding:30px}.notice{padding:12px 14px;background:#eafaff;color:#126b7b;border-radius:10px;font-size:12px;margin-bottom:14px}.overlay{display:none;position:fixed;inset:0;background:#07142c80;z-index:25}.hidden{display:none!important}.toast{position:fixed;right:20px;bottom:20px;background:#132544;color:#fff;padding:12px 16px;border-radius:12px;box-shadow:var(--shadow);z-index:90;font-size:12px}
+
+.group-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.group-tab{padding:8px 14px;border-radius:20px;background:#fff;color:var(--navy);border:1px solid #d5e4f5;font-size:12px;font-weight:700;transition:.18s}
+.group-tab:hover{background:#e7f2ff}
+.group-tab.active{background:linear-gradient(120deg,#08488f,#1089d8);color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(8,72,143,.22)}
+.quota-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-bottom:12px}
+.quota-legend span{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.q-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.name-green{color:#0f8a5f;background:#e6f9f1;padding:4px 10px;border-radius:8px;display:inline-block}
+.name-yellow{color:#b4690e;background:#fff4db;padding:4px 10px;border-radius:8px;display:inline-block}
+.name-red{color:#c92a3e;background:#ffe8ec;padding:4px 10px;border-radius:8px;display:inline-block}
+
+.modal-backdrop{position:fixed;inset:0;background:rgba(6,24,58,.62);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px;z-index:80}
+.modal-card{background:#fff;border-radius:20px;width:100%;max-width:540px;padding:24px;box-shadow:0 24px 60px rgba(4,20,50,.35);border:1px solid #dce9f7;animation:popIn .18s ease-out}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.modal-head h3{margin:0;font-size:17px;color:var(--navy)}
+.modal-close{width:34px;height:34px;border-radius:10px;background:#edf4fa;color:var(--navy);font-size:16px;font-weight:800;display:grid;place-items:center}
+@keyframes popIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+.auth-screen{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#062457 0%,#08488f 55%,#0987c4 100%)}
+.auth-card{background:#fff;width:100%;max-width:400px;border-radius:24px;padding:30px 26px;box-shadow:0 24px 50px rgba(4,20,50,.35);text-align:center}
+.auth-card img{width:110px;height:110px;object-fit:contain;border-radius:22px;box-shadow:0 8px 20px rgba(8,44,105,.18);margin-bottom:12px}
+.auth-card h2{margin:0 0 4px;font-size:21px;color:var(--navy)}
+.auth-card p{margin:0 0 20px;font-size:12px;color:var(--muted)}
+.auth-card .field{text-align:left;margin-bottom:13px}
+.auth-err{background:#fff0f1;color:#c63b4b;padding:10px 12px;border-radius:10px;font-size:12px;margin-bottom:14px;text-align:left}
+
+@media(max-width:1050px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.sidebar{width:245px}.main{margin-left:245px}.content{padding:20px}}
+@media(max-width:760px){.sidebar{transform:translateX(-100%);width:270px;max-height:100vh;max-height:100dvh;}.sidebar.open{transform:translateX(0)}.main{margin-left:0}.overlay.show{display:block}.topbar{padding:0 14px;height:64px;box-shadow:0 3px 14px rgba(8,44,105,.05)}.content{padding:16px 12px 36px}.welcome{min-height:150px;padding:20px 18px}.welcome h1{max-width:280px;line-height:1.3}.glove-art{font-size:56px;margin:0}.two-col{grid-template-columns:1fr}.cards{gap:10px}.stat{padding:14px;border-radius:20px}.stat strong{font-size:23px}.page-title{align-items:start;flex-direction:column}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+@media(min-width:761px){.sidebar.collapsed{transform:translateX(-100%)}.main.expanded{margin-left:0}}
+@media(max-height:700px){.sidebar{padding-top:12px;padding-bottom:10px}.brand{padding-bottom:12px}.brand img{width:105px;height:105px}.nav-label{padding-top:6px;padding-bottom:6px}.nav button{padding:9px 11px}}
+</style>
+
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#082c69">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GloveTrack PRA INSTALLED">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="glovetrack-icon-192.png">
+</head>
+<body>
+
+<div id="bootScreen" class="auth-screen">
+  <div class="auth-card">
+    <img src="pra-installed-logo.jpg" alt="Logo PRA INSTALLED">
+    <h2>GloveTrack Cloud</h2>
+    <p>Menghubungkan ke server sinkronisasi...</p>
+  </div>
+</div>
+
+<div id="loginScreen" class="auth-screen hidden">
+  <div class="auth-card">
+    <img src="pra-installed-logo.jpg" alt="Logo PRA INSTALLED">
+    <h2>GloveTrack</h2>
+    <p>PRA INSTALLED • Sinkronisasi HP & Komputer</p>
+    <div id="loginErr" class="auth-err hidden"></div>
+    <form id="loginForm">
+      <div class="field"><label>Email Akun</label><input type="email" name="email" required placeholder="nama@email.com"></div>
+      <div class="field"><label>Password</label><input type="password" name="password" required placeholder="••••••••"></div>
+      <button class="btn cyan" style="width:100%;padding:12px;margin-top:6px" id="loginBtn">Masuk & Sinkronkan</button>
+    </form>
+  </div>
+</div>
+
+<div class="app hidden" id="appShell">
+<aside class="sidebar" id="sidebar">
+ <div class="brand">
+  <img src="pra-installed-logo.jpg" alt="Logo PRA INSTALLED dengan perisai dan sarung tangan">
+  <div><b>GloveTrack</b><small>PRA INSTALLED</small></div>
+ </div>
+ <div class="nav-label">MENU UTAMA</div>
+ <nav class="nav" id="nav">
+  <button class="active" data-page="dashboard"><span class="ico">▦</span>Dashboard</button>
+  <button data-page="stock"><span class="ico">＋</span>Penambahan Stok</button>
+  <button data-page="exchange"><span class="ico">⇄</span>Penukaran Sarung Tangan</button>
+  <button data-page="employees"><span class="ico">♙</span>Pengelolaan Karyawan</button>
+  <button data-page="types"><span class="ico">▤</span>Jenis Sarung Tangan</button>
+  <button data-page="history"><span class="ico">◷</span>Riwayat Transaksi</button>
+  <button data-page="backup"><span class="ico">⇧</span>Backup & Restore</button>
+  <button data-page="settings"><span class="ico">⚙</span>Pengaturan</button>
+ </nav>
+ <div class="side-bottom">GloveTrack • PRA INSTALLED<br>Sinkron otomatis via Firebase Cloud.</div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<main class="main" id="main">
+ <header class="topbar">
+  <button class="hamb" id="hamb" aria-label="Buka atau tutup menu">☰</button>
+  <div><div class="top-title" id="topTitle">Dashboard</div><div class="top-sub">GloveTrack / PRA INSTALLED</div></div>
+  <div class="top-spacer"></div>
+  <span class="status" id="syncBadge">● Cloud Sinkron</span>
+  <button class="btn light" id="fsBtn" title="Mode Layar Penuh" style="padding:7px 10px;font-size:12px">⛶</button>
+  <button class="btn light" id="logoutBtn" style="padding:7px 11px;font-size:11px">Keluar</button>
+ </header>
+ <div class="content" id="content"></div>
+</main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast hidden"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCQZB5EwbiIAVl9ckEkjLs7zbTCQcZFaMY",
+  authDomain: "glove-track.firebaseapp.com",
+  projectId: "glove-track",
+  storageBucket: "glove-track.firebasestorage.app",
+  messagingSenderId: "1093124270866",
+  appId: "1:1093124270866:web:1c52aaa8d4e62be05e21cb",
+  measurementId: "G-VYEPX97MSV"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const firestore = getFirestore(app);
+
+const KEY = 'pra_installed_glove_manager_v1';
+const id = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const defaults = () => ({
+  employees: [],
+  types: [
+    { id: id(), name: 'Sarung Tangan Katun', stock: 0, active: true },
+    { id: id(), name: 'Sarung Tangan Nitrile', stock: 0, active: true }
+  ],
+  history: [],
+  period: 1,
+  resetCount: 0,
+  seededRoster: false,
+  settings: { department: 'PRA INSTALLED' }
+});
+
+const roster = [
+  ['Muhammad Rafif Fawwaz','Leader'],['Adi Setyadi','Mulut Kabinet'],['Fergian Dita Tri Indriyani','Mulut Kabinet'],['Mohammad Arifudin','Mulut Kabinet'],['Wahyu Dwi Saputra','Mulut Kabinet'],['Andra Nurdian Rizki','Mulut Kabinet'],['Auliya Nafisah','Mulut Kabinet'],['Nanang Aries Gunawan','Mulut Kabinet'],['Muhammad Sani Arifudin','Mulut Kabinet'],['Ahmad Firdaus','Mulut Kabinet'],['Lukman Khakim','Mulut Kabinet'],
+  ['Muhamad Daryadi','Pintu Kaca'],['Muhamad Miftahun Niam','Pintu Kaca'],['Robi Hidayatullah','Pintu Kaca'],['Mukhamad Ainun Najib','Pintu Kaca'],['M Wahyu Maulana Nasikin','Pintu Kaca'],
+  ['Wisnu Andanu','Kompresor'],['Khoirun Nizam','Kompresor'],['Adi Wiguno','Mesin Unit'],['Cahyani Misfida','Mesin Unit'],['Tubagus Wahyu Hidayatullah','Mesin Unit'],
+  ['Aditya Ramadhani','Kotak Bawah'],['Hafid Ridwan Afandi','Kotak Bawah'],['Agus Triyono','Kotak Bawah'],['Adi Angga Syahputra','Kotak Bawah'],['Muhamad Sohirin','Kotak Bawah'],['Muhammad Ariyanto','Kotak Bawah'],
+  ['Chen Zhihao','Tambahan'],['Jing yujun','Tambahan']
+];
+
+let db = defaults();
+let currentUser = null;
+let unsubscribeDoc = null;
+let isRemoteUpdate = false;
+let selectedQuotaGroup = '';
+
+function normalizeDb(raw) {
+  const data = raw && typeof raw === 'object' ? raw : defaults();
+  data.employees = Array.isArray(data.employees) ? data.employees : [];
+  data.types = Array.isArray(data.types) ? data.types : defaults().types;
+  data.history = Array.isArray(data.history) ? data.history : [];
+  data.period = data.period || 1;
+  data.resetCount = data.resetCount || 0;
+  data.settings = data.settings || { department: 'PRA INSTALLED' };
+
+  if (!data.seededRoster && data.employees.length === 0) {
+    roster.forEach(([name, dept]) => {
+      data.employees.push({
+        id: id(), name, dept, active: true, normalUsed: 0, exceptionUsed: false,
+        ruleMode: (name === 'Chen Zhihao' || name === 'Jing yujun') ? 'free' : 'standard'
+      });
+    });
+    data.seededRoster = true;
+  } else {
+    data.seededRoster = true;
+  }
+
+  data.employees.forEach(e => {
+    if (!e.dept) e.dept = 'PRA INSTALLED';
+    if (!e.ruleMode) e.ruleMode = 'standard';
+    if (typeof e.normalUsed !== 'number') e.normalUsed = 0;
+    if (typeof e.exceptionUsed !== 'boolean') e.exceptionUsed = !!e.exceptionUsed;
+  });
+  return data;
+}
+
+const syncBadge = document.getElementById('syncBadge');
+function setSyncStatus(state, text) {
+  syncBadge.className = 'status' + (state ? ' ' + state : '');
+  syncBadge.textContent = text;
+}
+
+async function save() {
+  localStorage.setItem(KEY, JSON.stringify(db));
+  if (!currentUser || isRemoteUpdate) return;
+  setSyncStatus('syncing', '↻ Menyinkronkan...');
+  try {
+    const userDocRef = doc(firestore, 'glovetrack_users', currentUser.uid);
+    await setDoc(userDocRef, { ...db, updatedAt: new Date().toISOString() });
+    setSyncStatus('', '● Cloud Sinkron');
+  } catch (err) {
+    console.error(err);
+    setSyncStatus('err', '⚠ Offline / Gagal Sync');
+    toast('Tersimpan lokal, gagal sinkron ke cloud');
+  }
+}
+
+async function startCloudSync(user) {
+  currentUser = user;
+  const userDocRef = doc(firestore, 'glovetrack_users', user.uid);
+  setSyncStatus('syncing', '↻ Memuat data...');
+
+  try {
+    const snap = await getDoc(userDocRef);
+    if (!snap.exists()) {
+      let localRaw = null;
+      try { localRaw = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+      db = normalizeDb(localRaw);
+      await setDoc(userDocRef, { ...db, updatedAt: new Date().toISOString() });
+    } else {
+      db = normalizeDb(snap.data());
+      localStorage.setItem(KEY, JSON.stringify(db));
+    }
+    setSyncStatus('', '● Cloud Sinkron');
+    render();
+  } catch (e) {
+    console.error(e);
+    setSyncStatus('err', '⚠ Gagal memuat cloud');
+  }
+
+  if (unsubscribeDoc) unsubscribeDoc();
+  unsubscribeDoc = onSnapshot(userDocRef, (snapshot) => {
+    if (!snapshot.exists()) return;
+    isRemoteUpdate = true;
+    db = normalizeDb(snapshot.data());
+    localStorage.setItem(KEY, JSON.stringify(db));
+    setSyncStatus('', '● Cloud Sinkron');
+    render();
+    isRemoteUpdate = false;
+  }, (err) => {
+    console.error(err);
+    setSyncStatus('err', '⚠ Koneksi terputus');
+  });
+}
+
+const bootScreen = document.getElementById('bootScreen');
+const loginScreen = document.getElementById('loginScreen');
+const appShell = document.getElementById('appShell');
+const loginForm = document.getElementById('loginForm');
+const loginErr = document.getElementById('loginErr');
+const loginBtn = document.getElementById('loginBtn');
+
+onAuthStateChanged(auth, async (user) => {
+  bootScreen.classList.add('hidden');
+  if (user) {
+    loginScreen.classList.add('hidden');
+    appShell.classList.remove('hidden');
+    await startCloudSync(user);
+  } else {
+    if (unsubscribeDoc) { unsubscribeDoc(); unsubscribeDoc = null; }
+    currentUser = null;
+    appShell.classList.add('hidden');
+    loginScreen.classList.remove('hidden');
+  }
+});
+
+loginForm.onsubmit = async (e) => {
+  e.preventDefault();
+  loginErr.classList.add('hidden');
+  loginBtn.disabled = true;
+  loginBtn.textContent = 'Memeriksa akun...';
+  const f = new FormData(loginForm);
+  try {
+    await signInWithEmailAndPassword(auth, f.get('email').trim(), f.get('password'));
+  } catch (err) {
+    loginErr.textContent = 'Email atau password salah. Pastikan akun sudah dibuat di Firebase Authentication.';
+    loginErr.classList.remove('hidden');
+  } finally {
+    loginBtn.disabled = false;
+    loginBtn.textContent = 'Masuk & Sinkronkan';
+  }
+};
+
+document.getElementById('logoutBtn').onclick = async () => {
+  if (!confirm('Keluar dari akun GloveTrack pada perangkat ini?')) return;
+  await signOut(auth);
+};
+
+document.getElementById('fsBtn').onclick = () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+};
+
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2600)}
+function closeModal(){document.getElementById('modalRoot').innerHTML=''}
+const content=document.getElementById('content');
+let page='dashboard';
+const titles={dashboard:'Dashboard',stock:'Penambahan Stok',exchange:'Penukaran Sarung Tangan',employees:'Pengelolaan Karyawan',types:'Jenis Sarung Tangan',history:'Riwayat Transaksi',backup:'Backup & Restore',settings:'Pengaturan'};
+function nav(p){page=p;closeModal();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));document.getElementById('topTitle').textContent=titles[p];render();if(innerWidth<=760)closeSide()}
+function closeSide(){document.getElementById('sidebar').classList.remove('open');document.getElementById('overlay').classList.remove('show')}
+document.getElementById('hamb').onclick=()=>{let s=document.getElementById('sidebar');if(innerWidth<=760){s.classList.toggle('open');document.getElementById('overlay').classList.toggle('show',s.classList.contains('open'))}else{s.classList.toggle('collapsed');document.getElementById('main').classList.toggle('expanded',s.classList.contains('collapsed'))}};
+document.getElementById('overlay').onclick=closeSide;
+document.getElementById('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)nav(b.dataset.page)});
+function heading(title,sub,action=''){return `<div class="page-title"><div><h1>${title}</h1><p>${sub}</p></div>${action}</div>`}
+function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${headers.length}" class="empty">Belum ada data.</td></tr>`}</tbody></table></div>`}
+
+function dashboard(){
+let total=db.types.reduce((a,t)=>a+(+t.stock||0),0),active=db.employees.length,tx=db.history.length,ex=db.history.filter(x=>x.kind==='Penukaran'||x.kind==='Pengambilan'||x.kind==='Pengambilan bebas'||x.kind==='Tanpa penukaran'||String(x.kind||'').startsWith('Penukaran')).reduce((a,x)=>a+(+x.qty||1),0);
+let recent=[...db.history].reverse().slice(0,6);
+let maxStock=Math.max(1,...db.types.map(t=>+t.stock||0));
+let stock=db.types.map(t=>`<div class="stock-row"><span>${esc(t.name)}</span><b>${t.stock} pasang</b><div class="track"><span style="width:${Math.min(100,Math.max(2,(t.stock/maxStock)*100))}%"></span></div></div>`).join('')||'<div class="empty">Belum ada jenis sarung tangan.</div>';
+
+const days7 = Array.from({length:7},(_,i)=>{
+  let d=new Date(); d.setDate(d.getDate()-(6-i));
+  let label=d.toLocaleDateString('id-ID',{day:'2-digit',month:'short'});
+  let items=db.history.filter(x=>new Date(x.date).toDateString()===d.toDateString());
+  let count=items.length;
+  let totalPairs=items.reduce((s,x)=>s+(+x.qty||0),0);
+  return {label, count, totalPairs};
+});
+const maxCount = Math.max(1, ...days7.map(x=>x.count));
+const maxPairs = Math.max(1, ...days7.map(x=>x.totalPairs));
+
+let bars=days7.map(d=>{
+  let hCount = d.count ? Math.min(82, Math.max(8, Math.round((d.count / maxCount) * 82))) : 4;
+  let hPairs = d.totalPairs ? Math.min(82, Math.max(8, Math.round((d.totalPairs / maxPairs) * 82))) : 4;
+  return `<div class="bar-group">
+    <div class="bar-col"><span class="bar-val">${d.count||''}</span><div class="bar" style="height:${hCount}%" title="${d.count} transaksi"></div></div>
+    <div class="bar-col"><span class="bar-val">${d.totalPairs||''}</span><div class="bar alt" style="height:${hPairs}%" title="${d.totalPairs} pasang"></div></div>
+    <span class="bar-label">${d.label}</span>
+  </div>`;
+}).join('');
+
+content.innerHTML=`<section class="welcome"><div><div class="tag">GLOVE MANAGEMENT SYSTEM • CLOUD</div><h1>Selamat datang di GloveTrack</h1></div><div class="glove-art">🧤</div></section>
+<div class="section-head"><h2>Ringkasan Operasional</h2><span class="muted">Periode reset ke-${db.period}</span></div>
+<div class="cards">
+<div class="stat"><div class="stat-top">Total Stok <span class="stat-icon">📦</span></div><strong>${total}</strong><small>Pasang sarung tangan tersedia</small></div>
+<div class="stat"><div class="stat-top">Total Karyawan <span class="stat-icon">♙</span></div><strong>${active}</strong><small>Terdaftar dalam sistem</small></div>
+<div class="stat"><div class="stat-top">Total Transaksi <span class="stat-icon">⇄</span></div><strong>${tx}</strong><small>Seluruh aktivitas tercatat</small></div><div class="stat"><div class="stat-top">Pasang Ditukarkan <span class="stat-icon">🧤</span></div><strong>${ex}</strong><small>Termasuk pengambilan</small></div>
+<div class="stat"><div class="stat-top">Jenis Sarung Tangan <span class="stat-icon">🧤</span></div><strong>${db.types.length}</strong><small>Jenis terdaftar dalam katalog</small></div>
+</div>
+<div class="section-head"><h2>Analitik & Persediaan</h2></div><div class="two-col">
+<div class="panel"><div class="panel-head"><h3>Aktivitas 7 Hari Terakhir</h3><div class="legend"><span><i class="dot"></i>Transaksi</span><span><i class="dot alt"></i>Pasang</span></div></div><div class="chart-wrap"><div class="chart">${bars}</div></div></div>
+<div class="panel"><div class="panel-head"><h3>Distribusi Stok</h3><span class="muted">${total} pasang</span></div><div class="stock-list">${stock}</div></div></div>
+<div class="section-head"><h2>Aktivitas Terbaru</h2><button class="btn light" onclick="go('history')">Lihat semua</button></div>
+<div class="panel">${table(['Tanggal','Aktivitas','Karyawan / Jenis','Jumlah','Status'],recent.map(x=>`<tr><td>${fmt(x.date)}</td><td>${esc(displayKind(x))}</td><td>${esc(x.person||x.typeName||'-')}</td><td>${x.qty||1}</td><td><span class="pill">${esc(x.status||'Berhasil')}</span></td></tr>`).join(''))}</div>
+<div class="section-head"><h2>Aksi Cepat</h2></div><div class="quick"><button class="btn cyan" onclick="go('stock')">＋ Tambah Stok</button><button class="btn" onclick="go('exchange')">⇄ Penukaran</button><button class="btn light" onclick="go('employees')">＋ Tambah Karyawan</button></div>`;
+}
+
+function displayKind(x) {
+  if (!x) return '-';
+  if (x.mode === 'normal' || x.kind === 'Penukaran normal') return 'Penukaran';
+  if (x.mode === 'exception' || String(x.kind).includes('pengecualian') || x.kind === 'Pengecualian') return 'Tanpa penukaran';
+  if (x.mode === 'freeTake' || x.kind === 'Pengambilan bebas') return 'Pengambilan';
+  return x.kind;
+}
+
+function fmt(d){return d?new Date(d).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'-'}
+function stockPage(){content.innerHTML=heading('Penambahan Stok','Catat stok masuk berdasarkan jenis sarung tangan.')+`<div class="panel form-panel"><form id="stockForm"><div class="form-grid"><div class="field full"><label>Jenis Sarung Tangan</label><select name="type" required>${db.types.filter(t=>t.active!==false).map(t=>`<option value="${t.id}">${esc(t.name)} (stok: ${t.stock})</option>`).join('')}</select></div><div class="field"><label>Jumlah Masuk (pasang)</label><input name="qty" type="number" min="1" step="1" required placeholder="Contoh: 50"></div><div class="field"><label>Keterangan</label><input name="note" placeholder="Opsional"></div></div><p style="margin:18px 0 0"><button class="btn cyan">Simpan Penambahan</button></p></form></div><div class="section-head"><h2>Stok Saat Ini</h2></div><div class="panel">${table(['Jenis Sarung Tangan','Stok','Status'],db.types.map(t=>`<tr><td>${esc(t.name)}</td><td><b>${t.stock}</b> pasang</td><td><span class="pill ${t.active===false?'off':''}">${t.active===false?'Nonaktif':'Aktif'}</span></td></tr>`).join(''))}</div>`;
+document.getElementById('stockForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target),t=db.types.find(x=>x.id===f.get('type')),q=+f.get('qty');if(!t||q<1)return;t.stock=(+t.stock||0)+q;db.history.push({id:id(),kind:'Penambahan stok',date:new Date().toISOString(),typeName:t.name,typeId:t.id,qty:q,note:f.get('note'),status:'Berhasil'});await save();toast('Stok berhasil ditambahkan');stockPage()};
+}
+
+function getQuotaNameClass(emp) {
+  if (emp.ruleMode === 'free') return 'name-green';
+  const rem = Math.max(0, 3 - (emp.normalUsed || 0));
+  if (rem === 3) return 'name-green';
+  if (rem === 1) return 'name-yellow';
+  if (rem === 0) return 'name-red';
+  return '';
+}
+
+function setQuotaGroup(g) {
+  selectedQuotaGroup = g;
+  renderQuotaSection();
+}
+
+function renderQuotaSection() {
+  const wrap = document.getElementById('quotaSection');
+  if (!wrap) return;
+  const em = db.employees;
+  const groups = [...new Set(em.map(e => (e.dept || 'PRA INSTALLED').trim()))];
+  if (selectedQuotaGroup && selectedQuotaGroup !== '__ALL__' && !groups.includes(selectedQuotaGroup)) {
+    selectedQuotaGroup = '';
+  }
+
+  const tabsHtml = `<div class="group-tabs">
+    ${groups.map(g => {
+      const cnt = em.filter(e => (e.dept || 'PRA INSTALLED').trim() === g).length;
+      return `<button type="button" class="group-tab ${selectedQuotaGroup === g ? 'active' : ''}" onclick="setQuotaGroup('${esc(g)}')">${esc(g)} (${cnt})</button>`;
+    }).join('')}
+    <button type="button" class="group-tab ${selectedQuotaGroup === '__ALL__' ? 'active' : ''}" onclick="setQuotaGroup('__ALL__')">Semua (${em.length})</button>
+  </div>`;
+
+  if (!selectedQuotaGroup) {
+    wrap.innerHTML = tabsHtml + `<div class="panel"><div class="empty">Pilih salah satu kelompok di atas untuk menampilkan daftar nama dan sisa kuota karyawan.</div></div>`;
+    return;
+  }
+
+  const filtered = selectedQuotaGroup === '__ALL__'
+    ? em
+    : em.filter(e => (e.dept || 'PRA INSTALLED').trim() === selectedQuotaGroup);
+
+  const legendHtml = `<div class="quota-legend">
+    <span><i class="q-dot" style="background:#16a477"></i>Tersedia 3 / Bebas (Hijau)</span>
+    <span><i class="q-dot" style="background:#e09b16"></i>Sisa 1 (Kuning)</span>
+    <span><i class="q-dot" style="background:#df5364"></i>Habis 0 (Merah)</span>
+  </div>`;
+
+  const rows = filtered.map(e => {
+    const cls = getQuotaNameClass(e);
+    return `<tr>
+      <td><b class="${cls}">${esc(e.name)}</b></td>
+      <td>${esc(e.dept || 'PRA INSTALLED')}</td>
+      <td>${e.ruleMode === 'free' ? 'Tidak dibatasi' : (e.normalUsed || 0) + '/3'}</td>
+      <td><b>${e.ruleMode === 'free' ? '∞' : Math.max(0, 3 - (e.normalUsed || 0))}</b></td>
+      <td>${e.ruleMode === 'free' ? 'Tidak dibatasi' : (e.exceptionUsed ? 'Sudah digunakan' : 'Tersedia')}</td>
+    </tr>`;
+  }).join('');
+
+  wrap.innerHTML = tabsHtml + legendHtml + `<div class="panel">${table(['Nama Karyawan','Kelompok','Penukaran Digunakan','Sisa Penukaran','Tanpa Penukaran'], rows)}</div>`;
+}
+
+function exchangePage(){
+ let em = db.employees;
+ let types = db.types.filter(t=>t.active!==false);
+ let groups = [...new Set(em.map(e => (e.dept || 'PRA INSTALLED').trim()))];
+
+ content.innerHTML=heading('Penukaran Sarung Tangan','Pilih kelompok terlebih dahulu untuk menampilkan daftar nama karyawan.')+
+ `<div class="notice">Aturan terbatas: maksimal 3 Penukaran per periode reset dan 1 Tanpa penukaran dalam 3 siklus reset. Aturan bebas: Pengambilan tanpa sarung tangan lama maupun Penukaran tanpa kuota terbatas.</div>
+ <div class="panel form-panel"><form id="exchangeForm"><div class="form-grid">
+ <div class="field"><label>Kelompok</label><select name="group" id="groupSelect" required><option value="">-- Pilih Kelompok --</option>${groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('')}<option value="__ALL__">Semua Kelompok</option></select></div>
+ <div class="field"><label>Nama Karyawan</label><select name="employee" id="employeeSelect" required disabled><option value="">Pilih kelompok terlebih dahulu</option></select></div>
+ <div class="field"><label>Jenis Sarung Tangan</label><select name="type" required><option value="">Pilih jenis</option>${types.map(t=>`<option value="${t.id}">${esc(t.name)} (stok: ${t.stock})</option>`).join('')}</select></div>
+ <div class="field"><label>Jenis Aktivitas</label><select name="mode" id="exchangeMode"><option value="normal">Penukaran — menyerahkan sarung tangan lama</option><option value="exception">Tanpa penukaran — aturan terbatas</option></select></div>
+ <div class="field"><label>Jumlah (pasang)</label><input name="qty" type="number" min="1" step="1" value="1" required></div>
+ <div class="field"><label>Catatan</label><input name="note" placeholder="Opsional"></div></div><p style="margin:18px 0 0"><button class="btn cyan">Proses Aktivitas</button></p></form></div>
+ <div class="section-head"><h2>Kuota Karyawan</h2></div>
+ <div id="quotaSection"></div>`;
+
+ renderQuotaSection();
+
+ const form=document.getElementById('exchangeForm');
+ const groupSelect=document.getElementById('groupSelect');
+ const empSelect=document.getElementById('employeeSelect');
+ const modeSelect=form.elements.mode;
+
+ const setModes=()=>{
+  const selected=db.employees.find(x=>x.id===empSelect.value);
+  modeSelect.innerHTML=selected&&selected.ruleMode==='free'
+   ?'<option value="freeTake">Pengambilan — tanpa sarung tangan lama</option><option value="normal">Penukaran — menyerahkan sarung tangan lama</option>'
+   :'<option value="normal">Penukaran — menyerahkan sarung tangan lama</option><option value="exception">Tanpa penukaran — aturan terbatas</option>';
+ };
+
+ groupSelect.onchange=()=>{
+  const g=groupSelect.value;
+  if(!g){
+    empSelect.disabled=true;
+    empSelect.innerHTML='<option value="">Pilih kelompok terlebih dahulu</option>';
+    return;
+  }
+  selectedQuotaGroup = g;
+  renderQuotaSection();
+  const list = g==='__ALL__' ? em : em.filter(e => (e.dept||'PRA INSTALLED').trim() === g);
+  empSelect.disabled=false;
+  empSelect.innerHTML = `<option value="">Pilih nama karyawan (${list.length})</option>` + list.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('');
+  setModes();
+ };
+
+ empSelect.onchange=setModes;
+
+ form.onsubmit=async e=>{
+  e.preventDefault();let f=new FormData(e.target),emp=db.employees.find(x=>x.id===f.get('employee')),t=db.types.find(x=>x.id===f.get('type')),mode=f.get('mode'),qty=Math.floor(+f.get('qty'));
+  if(!emp||!t||!Number.isFinite(qty)||qty<1)return;
+  if(t.stock<qty){toast('Stok jenis ini tidak mencukupi');return}
+  const free=emp.ruleMode==='free';
+  if(!free&&mode==='freeTake'){toast('Pengambilan hanya tersedia untuk karyawan dengan aturan bebas');return}
+  if(free&&mode==='exception')mode='freeTake';
+  if(!free&&mode==='normal'&&(emp.normalUsed||0)>=3){toast('Batas 3 Penukaran periode ini telah tercapai');return}
+  if(!free&&mode==='exception'&&emp.exceptionUsed){toast('Jatah Tanpa penukaran belum tersedia');return}
+  t.stock-=qty;
+  if(!free&&mode==='normal')emp.normalUsed=(emp.normalUsed||0)+1;
+  if(!free&&mode==='exception')emp.exceptionUsed=true;
+  const kind=mode==='freeTake'?'Pengambilan':mode==='exception'?'Tanpa penukaran':'Penukaran';
+  db.history.push({id:id(),kind,date:new Date().toISOString(),person:emp.name,employeeId:emp.id,typeName:t.name,typeId:t.id,qty,status:'Berhasil',mode,ruleAtTransaction:free?'free':'standard',note:f.get('note')});
+  await save();toast('Aktivitas berhasil dicatat dan stok dikurangi');exchangePage();
+ };
+}
+
+function employeesPage(){
+ content.innerHTML=heading('Pengelolaan Karyawan','Tambah, ubah kelompok, atau hapus data karyawan.',`<button class="btn cyan" onclick="employeeForm()">＋ Tambah Karyawan</button>`)+
+ `<div class="panel">${table(['Nama Karyawan','NIK / ID','Kelompok','Aturan','Aksi'],db.employees.map(e=>`<tr><td><b>${esc(e.name)}</b></td><td>${esc(e.nik||'-')}</td><td>${esc(e.dept||'PRA INSTALLED')}</td><td>${e.ruleMode==='free'?'Bebas':'Terbatas'}</td><td><div class="actions"><button class="btn light" onclick="employeeForm('${e.id}')">Edit</button><button class="btn danger" onclick="deleteEmployee('${e.id}')">Hapus</button></div></td></tr>`).join(''))}</div>`;
+}
+function employeeForm(eid=''){
+ let e=db.employees.find(x=>x.id===eid)||{};
+ let groups=[...new Set(db.employees.map(x=>(x.dept||'').trim()).filter(Boolean))];
+ let currentDept=(e.dept||'').trim();
+ let isCustom=currentDept && !groups.includes(currentDept);
+ let selectedVal=currentDept ? (isCustom ? '__CUSTOM__' : currentDept) : (groups[0] || '__CUSTOM__');
+ document.getElementById('modalRoot').innerHTML=`<div class="modal-backdrop" id="empModalBackdrop">
+  <div class="modal-card">
+    <div class="modal-head"><h3>${eid?'Edit':'Tambah'} Karyawan</h3><button type="button" class="modal-close" onclick="closeModal()">✕</button></div>
+    <form id="employeeForm"><div class="form-grid">
+      <div class="field"><label>Nama Karyawan</label><input name="name" required value="${esc(e.name||'')}" autofocus></div>
+      <div class="field"><label>NIK / ID Karyawan</label><input name="nik" value="${esc(e.nik||'')}"></div>
+      <div class="field"><label>Kelompok</label><select name="deptSelect" id="deptSelect" required>${groups.map(g=>`<option value="${esc(g)}" ${selectedVal===g?'selected':''}>${esc(g)}</option>`).join('')}<option value="__CUSTOM__" ${selectedVal==='__CUSTOM__'?'selected':''}>+ Buat nama kelompok baru...</option></select></div>
+      <div class="field"><label>Aturan Penukaran Individual</label><select name="ruleMode"><option value="standard" ${(!e.ruleMode||e.ruleMode==='standard')?'selected':''}>Terbatas</option><option value="free" ${e.ruleMode==='free'?'selected':''}>Bebas</option></select></div>
+      <div class="field full ${selectedVal==='__CUSTOM__'?'':'hidden'}" id="customDeptWrap"><label>Nama Kelompok Baru</label><input name="customDept" id="customDeptInput" value="${esc(isCustom?currentDept:'')}" placeholder="Ketik nama kelompok baru..." ${selectedVal==='__CUSTOM__'?'required':''}></div>
+      <div class="field full"><small class="muted">Perubahan hanya berlaku untuk transaksi berikutnya; riwayat lama tetap utuh.</small></div>
+    </div><p style="margin:18px 0 0;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn light" onclick="closeModal()">Batal</button><button class="btn cyan">Simpan</button></p></form>
+  </div>
+ </div>`;
+ document.getElementById('empModalBackdrop').onclick=ev=>{if(ev.target.id==='empModalBackdrop')closeModal()};
+ const deptSelect=document.getElementById('deptSelect');
+ const customWrap=document.getElementById('customDeptWrap');
+ const customInput=document.getElementById('customDeptInput');
+ deptSelect.onchange=()=>{
+  const custom=deptSelect.value==='__CUSTOM__';
+  customWrap.classList.toggle('hidden',!custom);
+  customInput.required=custom;
+  if(custom)customInput.focus();
+ };
+ document.getElementById('employeeForm').onsubmit=async ev=>{
+  ev.preventDefault();
+  let f=new FormData(ev.target);
+  let chosenDept=f.get('deptSelect')==='__CUSTOM__' ? f.get('customDept').trim() : f.get('deptSelect').trim();
+  let v={name:f.get('name').trim(),nik:f.get('nik').trim(),dept:chosenDept||'PRA INSTALLED',ruleMode:f.get('ruleMode')};
+  if(eid)Object.assign(e,v);else db.employees.push({...v,id:id(),active:true,normalUsed:0,exceptionUsed:false});
+  closeModal();await save();employeesPage();toast('Data karyawan disimpan');
+ };
+}
+async function deleteEmployee(eid){
+ let e=db.employees.find(x=>x.id===eid);
+ if(!e)return;
+ if(!confirm(`Hapus permanen karyawan "${e.name}" dari daftar?`))return;
+ db.employees=db.employees.filter(x=>x.id!==eid);
+ await save();
+ employeesPage();
+ toast('Karyawan berhasil dihapus');
+}
+
+function typesPage(){content.innerHTML=heading('Jenis Sarung Tangan','Kelola katalog jenis sarung tangan untuk stok dan transaksi.',`<button class="btn cyan" onclick="typeForm()">＋ Tambah Jenis</button>`)+`<div class="panel">${table(['Nama Jenis','Stok','Status','Aksi'],db.types.map(t=>`<tr><td><b>${esc(t.name)}</b></td><td>${t.stock} pasang</td><td><span class="pill ${t.active===false?'off':''}">${t.active===false?'Nonaktif':'Aktif'}</span></td><td><div class="actions"><button class="btn light" onclick="typeForm('${t.id}')">Edit</button><button class="btn ${t.active===false?'cyan':'danger'}" onclick="toggleType('${t.id}')">${t.active===false?'Aktifkan':'Nonaktifkan'}</button></div></td></tr>`).join(''))}</div>`}
+function typeForm(tid=''){
+ let t=db.types.find(x=>x.id===tid)||{};
+ document.getElementById('modalRoot').innerHTML=`<div class="modal-backdrop" id="typeModalBackdrop">
+  <div class="modal-card">
+    <div class="modal-head"><h3>${tid?'Edit':'Tambah'} Jenis Sarung Tangan</h3><button type="button" class="modal-close" onclick="closeModal()">✕</button></div>
+    <form id="typeForm"><div class="field"><label>Nama Jenis</label><input name="name" required value="${esc(t.name||'')}" autofocus></div><p style="margin:18px 0 0;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn light" onclick="closeModal()">Batal</button><button class="btn cyan">Simpan</button></p></form>
+  </div>
+ </div>`;
+ document.getElementById('typeModalBackdrop').onclick=ev=>{if(ev.target.id==='typeModalBackdrop')closeModal()};
+ document.getElementById('typeForm').onsubmit=async e=>{e.preventDefault();let name=new FormData(e.target).get('name').trim();if(tid)t.name=name;else db.types.push({id:id(),name,stock:0,active:true});closeModal();await save();typesPage();toast('Jenis sarung tangan disimpan')}
+}
+async function toggleType(tid){let t=db.types.find(x=>x.id===tid);t.active=t.active===false;await save();typesPage()}
+
+function historyPage(){
+ const rows = [...db.history].reverse().map(x => {
+   const label = displayKind(x);
+   const detail = x.mode === 'exception' ? 'Tanpa penukaran' : x.mode === 'normal' ? 'Penukaran' : x.mode === 'freeTake' ? 'Pengambilan' : (x.note || '-');
+   const canDelete = x.kind !== 'Reset periode';
+   return `<tr>
+     <td>${fmt(x.date)}</td>
+     <td>${esc(label)}</td>
+     <td>${esc(x.person||'-')}</td>
+     <td>${esc(x.typeName||'-')}</td>
+     <td><b>${x.qty||0}</b></td>
+     <td>${esc(detail)}</td>
+     <td>${canDelete ? `<button class="btn danger" style="padding:6px 10px;font-size:11px" onclick="deleteTransaction('${x.id}')">Hapus</button>` : '-'}</td>
+   </tr>`;
+ }).join('');
+ content.innerHTML=heading('Riwayat Transaksi','Hapus transaksi jika terjadi kesalahan input; stok dan kuota akan otomatis dikembalikan.')+
+ `<div class="panel"><div class="panel-head"><h3>Daftar Transaksi</h3><button class="btn light" onclick="exportCSV()">Unduh CSV</button></div>${table(['Tanggal','Aktivitas','Karyawan','Jenis Sarung Tangan','Jumlah','Detail','Aksi'],rows)}</div>`;
+}
+
+async function deleteTransaction(txId) {
+ const idx = db.history.findIndex(x => x.id === txId);
+ if (idx === -1) return;
+ const tx = db.history[idx];
+ const qty = +tx.qty || 0;
+ const t = db.types.find(x => x.id === tx.typeId) || db.types.find(x => x.name === tx.typeName);
+ const emp = db.employees.find(x => x.id === tx.employeeId) || db.employees.find(x => x.name === tx.person);
+
+ if (!confirm(`Hapus transaksi "${displayKind(tx)}" (${qty} pasang) dan kembalikan stok otomatis?`)) return;
+
+ if (tx.kind === 'Penambahan stok') {
+   if (t) t.stock = Math.max(0, (+t.stock || 0) - qty);
+ } else if (tx.kind !== 'Reset periode') {
+   if (t) t.stock = (+t.stock || 0) + qty;
+   if (emp && tx.ruleAtTransaction !== 'free') {
+     if (tx.mode === 'normal' || tx.kind === 'Penukaran') {
+       emp.normalUsed = Math.max(0, (emp.normalUsed || 0) - 1);
+     } else if (tx.mode === 'exception' || String(tx.kind).includes('pengecualian') || tx.kind === 'Tanpa penukaran') {
+       emp.exceptionUsed = false;
+     }
+   }
+ }
+
+ db.history.splice(idx, 1);
+ await save();
+ historyPage();
+ toast('Transaksi dihapus & stok telah dikembalikan');
+}
+
+function exportCSV(){let rows=[['Tanggal','Aktivitas','Karyawan','Jenis','Jumlah','Catatan'],...db.history.map(x=>[fmt(x.date),displayKind(x),x.person||'',x.typeName||'',x.qty||1,x.note||''])];let csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('
+');download(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}),'glovetrack-riwayat.csv')}
+function backupPage(){content.innerHTML=heading('Backup & Restore','Simpan salinan data sebagai JSON atau pulihkan dari file backup.')+`<div class="two-col"><div class="panel"><h3>Backup Data</h3><p class="muted">Unduh seluruh data karyawan, jenis sarung tangan, stok, transaksi, dan pengaturan.</p><button class="btn cyan" onclick="backup()">⇩ Unduh Backup JSON</button></div><div class="panel"><h3>Restore Data</h3><p class="muted">Memuat data dari file JSON GloveTrack. Data di cloud saat ini akan digantikan.</p><div class="field"><input type="file" id="restoreFile" accept=".json,application/json"></div><p><button class="btn" onclick="restore()">Pulihkan Data</button></p></div></div><div class="notice" style="margin-top:16px">Data Anda sudah tersinkron otomatis ke Firebase Cloud. Gunakan fitur backup JSON ini sebagai cadangan arsip tambahan.</div>`}
+function download(blob,name){let a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
+function backup(){download(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),'glovetrack-backup-'+new Date().toISOString().slice(0,10)+'.json');toast('Backup JSON dibuat')}
+function restore(){let f=document.getElementById('restoreFile').files[0];if(!f){toast('Pilih file backup terlebih dahulu');return}let r=new FileReader();r.onload=async ()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.employees)||!Array.isArray(x.types)||!Array.isArray(x.history))throw Error();if(!confirm('Ganti seluruh data saat ini di cloud dengan isi backup?'))return;db=normalizeDb(x);await save();nav('dashboard');toast('Data berhasil dipulihkan & disinkronkan')}catch(e){toast('File backup tidak valid')}};r.readAsText(f)}
+function settingsPage(){content.innerHTML=heading('Pengaturan','Atur periode reset kuota penukaran.')+`<div class="panel form-panel"><div class="notice">Reset periode mengembalikan kuota Penukaran semua karyawan menjadi 0/3. Setiap reset ketiga, jatah Tanpa penukaran tersedia kembali.</div><h3>Periode Penukaran</h3><p class="muted">Periode aktif: <b>${db.period}</b> • Total reset tercatat: <b>${db.resetCount||0}</b></p><button class="btn cyan" onclick="resetPeriod()">↻ Mulai Periode Reset Berikutnya</button><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Identitas & Sinkronisasi</h3><p class="muted">GloveTrack — PRA INSTALLED</p><p class="muted">Akun aktif: <b>${esc(currentUser?.email || '-')}</b></p><p class="muted">Penyimpanan: Firebase Firestore Cloud (Sinkronisasi otomatis antarperangkat).</p></div>`}
+async function resetPeriod(){if(!confirm('Mulai periode baru? Kuota Penukaran semua karyawan akan direset.'))return;db.period=(db.period||1)+1;db.resetCount=(db.resetCount||0)+1;db.employees.forEach(e=>{e.normalUsed=0;if(db.resetCount%3===0)e.exceptionUsed=false});db.history.push({id:id(),kind:'Reset periode',date:new Date().toISOString(),qty:0,status:'Berhasil',note:'Periode '+db.period});await save();settingsPage();toast('Periode baru dimulai')}
+function render(){({dashboard,stock:stockPage,exchange:exchangePage,employees:employeesPage,types:typesPage,history:historyPage,backup:backupPage,settings:settingsPage}[page]||dashboard)()}
+window.go=nav;window.closeModal=closeModal;window.setQuotaGroup=setQuotaGroup;window.employeeForm=employeeForm;window.deleteEmployee=deleteEmployee;window.deleteTransaction=deleteTransaction;window.typeForm=typeForm;window.toggleType=toggleType;window.backup=backup;window.restore=restore;window.resetPeriod=resetPeriod;window.exportCSV=exportCSV;
+</script>
+
+<script>
+if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(()=>{})); }
+</script>
+</body></html>
