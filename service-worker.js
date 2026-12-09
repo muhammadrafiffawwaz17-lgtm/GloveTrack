@@ -1,4 +1,4 @@
-const CACHE_NAME = 'glovetrack-pra-installed-v12-4';
+const CACHE_NAME = 'glovetrack-pra-installed-v12-6';
 const ASSETS = [
   './',
   './index.html',

@@ -199,7 +199,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
  </nav>
  <div class="side-bottom">
   <div>GloveTrack • PRA INSTALLED</div>
-  <span class="ver-pill" id="appVersionBadge">Versi v12.4</span>
+  <span class="ver-pill" id="appVersionBadge">Versi v12.6</span>
   <div>Sinkron otomatis via Firebase Cloud.</div>
   <button type="button" class="update-btn" id="checkUpdateBtn">↻ Cek Pembaruan Aplikasi</button>
  </div>
@@ -244,7 +244,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
 </div>
 
 <script>
-const APP_VERSION = 'v12.4';
+const APP_VERSION = 'v12.6';
 const KEY = 'pra_installed_glove_manager_v1';
 const SEEN_VER_KEY = 'pra_installed_seen_version';
 const id = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -349,10 +349,74 @@ function enterLocalOfflineMode(statusText = '● Mode Lokal') {
   notifyVersionUpdatedIfNeeded();
 }
 
+
+const CHANGELOG_BY_VERSION = {
+  'v12.6': [
+    'Menampilkan ringkasan apa saja yang diperbarui hanya pada pembukaan pertama setelah pembaruan selesai.',
+    'Menyimpan penanda versi agar notifikasi ringkasan tidak muncul berulang pada pembukaan berikutnya.'
+  ],
+  'v12.5': [
+    'Menambahkan fitur ubah dan hapus nama kelompok di menu Pengelolaan Karyawan.',
+    'Pemindahan otomatis anggota kelompok saat kelompok berisi karyawan dihapus.'
+  ],
+  'v12.4': [
+    'Mengganti notifikasi berhasil menjadi animasi centang di tengah layar.',
+    'Mempertahankan notifikasi peringatan/kendala di bagian bawah layar.'
+  ]
+};
+
+function showPostUpdateSummaryIfNeeded() {
+  const summaryShownKey = 'pra_installed_changelog_shown_' + APP_VERSION;
+  if (localStorage.getItem(summaryShownKey) === '1') return;
+
+  const prevVer = localStorage.getItem(SEEN_VER_KEY);
+  const justUpdatedFlag = localStorage.getItem('pra_installed_just_updated_to') === APP_VERSION;
+  if (!justUpdatedFlag && (!prevVer || prevVer === APP_VERSION)) {
+    localStorage.setItem(summaryShownKey, '1');
+    return;
+  }
+
+  const items = CHANGELOG_BY_VERSION[APP_VERSION] || [
+    'Pembaruan sistem dan peningkatan stabilitas aplikasi GloveTrack.'
+  ];
+  localStorage.setItem(summaryShownKey, '1');
+  localStorage.removeItem('pra_installed_just_updated_to');
+
+  const modalRoot = document.getElementById('modalRoot');
+  if (!modalRoot) return;
+  modalRoot.innerHTML = `<div class="modal-backdrop" id="changelogModalBackdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Pembaruan GloveTrack ${esc(APP_VERSION)}</h3>
+        <button type="button" class="modal-close" id="closeChangelogX" aria-label="Tutup">✕</button>
+      </div>
+      <p class="muted" style="margin:0 0 12px;font-size:12px">Ringkasan perubahan pada pembukaan pertama setelah pembaruan:</p>
+      <ul style="margin:0 0 18px;padding-left:18px;display:grid;gap:8px;font-size:13px;color:var(--ink)">
+        ${items.map(it => `<li>${esc(it)}</li>`).join('')}
+      </ul>
+      <div style="display:flex;justify-content:flex-end">
+        <button type="button" class="btn cyan" id="closeChangelogBtn">Mengerti</button>
+      </div>
+    </div>
+  </div>`;
+
+  const dismiss = () => {
+    localStorage.setItem(summaryShownKey, '1');
+    closeModal();
+  };
+  document.getElementById('closeChangelogX').onclick = dismiss;
+  document.getElementById('closeChangelogBtn').onclick = dismiss;
+  document.getElementById('changelogModalBackdrop').onclick = ev => {
+    if (ev.target.id === 'changelogModalBackdrop') dismiss();
+  };
+}
+
 function notifyVersionUpdatedIfNeeded() {
   const prevVer = localStorage.getItem(SEEN_VER_KEY);
-  if (prevVer && prevVer !== APP_VERSION) {
-    toast('GloveTrack telah diperbarui ke ' + APP_VERSION);
+  const justUpdatedFlag = localStorage.getItem('pra_installed_just_updated_to') === APP_VERSION;
+  if (justUpdatedFlag || (prevVer && prevVer !== APP_VERSION)) {
+    localStorage.setItem('pra_installed_just_updated_to', APP_VERSION);
+    setTimeout(() => showPostUpdateSummaryIfNeeded(), 250);
   }
   localStorage.setItem(SEEN_VER_KEY, APP_VERSION);
 }
@@ -633,9 +697,76 @@ function exchangePage(){
  };
 }
 
+function getAllGroups(){
+  const fromEmp = db.employees.map(e => (e.dept || 'PRA INSTALLED').trim()).filter(Boolean);
+  const customList = Array.isArray(db.customGroups) ? db.customGroups.map(g => String(g || '').trim()).filter(Boolean) : [];
+  return [...new Set([...fromEmp, ...customList])];
+}
+
 function employeesPage(){
- content.innerHTML=heading('Pengelolaan Karyawan','Tambah, ubah kelompok, atau hapus data karyawan.',`<button class="btn cyan" onclick="employeeForm()">＋ Tambah Karyawan</button>`)+
+ const groups = getAllGroups();
+ const groupChips = groups.map(g => {
+   const cnt = db.employees.filter(e => (e.dept || 'PRA INSTALLED').trim() === g).length;
+   const canDelete = cnt === 0 || groups.length > 1;
+   return `<span style="display:inline-flex;align-items:center;gap:6px;background:#f3f8fe;border:1px solid #d5e4f5;border-radius:999px;padding:5px 10px;font-size:12px">
+     <b>${esc(g)}</b> <span class="muted">(${cnt})</span>
+     <button type="button" style="background:#e4f1ff;color:var(--navy);border-radius:999px;padding:1px 7px;font-size:10px;font-weight:700" onclick="renameGroupModal('${esc(g)}')">Ubah</button>
+     ${canDelete ? `<button type="button" style="background:#ffe8ec;color:#c92a3e;border-radius:999px;padding:1px 7px;font-size:10px;font-weight:700" onclick="deleteGroupAction('${esc(g)}')">Hapus</button>` : ''}
+   </span>`;
+ }).join('');
+
+ content.innerHTML=heading('Pengelolaan Karyawan','Tambah, ubah kelompok, kelola nama kelompok, atau hapus data karyawan.',`<button class="btn cyan" onclick="employeeForm()">＋ Tambah Karyawan</button>`)+
+ `<div class="panel" style="margin-bottom:14px"><div class="panel-head"><h3>Kelola Kelompok (${groups.length})</h3><span class="muted">Menghapus kelompok kosong tidak mengubah data karyawan; menghapus kelompok berisi akan memindahkan anggotanya ke kelompok lain.</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">${groupChips || '<span class="muted">Belum ada kelompok.</span>'}</div></div>`+
  `<div class="panel">${table(['Nama Karyawan','NIK / ID','Kelompok','Aturan','Aksi'],db.employees.map(e=>`<tr><td><b>${esc(e.name)}</b></td><td>${esc(e.nik||'-')}</td><td>${esc(e.dept||'PRA INSTALLED')}</td><td>${e.ruleMode==='free'?'Bebas':'Terbatas'}</td><td><div class="actions"><button class="btn light" onclick="employeeForm('${e.id}')">Edit</button><button class="btn danger" onclick="deleteEmployee('${e.id}')">Hapus</button></div></td></tr>`).join(''))}</div>`;
+}
+
+function renameGroupModal(oldName){
+ const allG = getAllGroups();
+ if(!allG.includes(oldName)) return;
+ document.getElementById('modalRoot').innerHTML=`<div class="modal-backdrop" id="grpModalBackdrop">
+  <div class="modal-card">
+    <div class="modal-head"><h3>Ubah Nama Kelompok</h3><button type="button" class="modal-close" onclick="closeModal()">✕</button></div>
+    <form id="renameGroupForm"><div class="field"><label>Nama Kelompok Baru</label><input name="newName" required value="${esc(oldName)}" autofocus></div>
+    <p style="margin:18px 0 0;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn light" onclick="closeModal()">Batal</button><button class="btn cyan">Simpan</button></p></form>
+  </div>
+ </div>`;
+ document.getElementById('grpModalBackdrop').onclick=ev=>{if(ev.target.id==='grpModalBackdrop')closeModal()};
+ document.getElementById('renameGroupForm').onsubmit=async ev=>{
+   ev.preventDefault();
+   const nextName = new FormData(ev.target).get('newName').trim();
+   if(!nextName){ toast('Nama kelompok tidak boleh kosong'); return; }
+   db.employees.forEach(e=>{ if((e.dept||'PRA INSTALLED').trim()===oldName) e.dept=nextName; });
+   if(Array.isArray(db.customGroups)){
+     db.customGroups = [...new Set(db.customGroups.map(g=>g===oldName?nextName:g))];
+   }
+   closeModal(); await save(); employeesPage(); toast('Nama kelompok diperbarui');
+ };
+}
+
+async function deleteGroupAction(groupName){
+ const members = db.employees.filter(e=>(e.dept||'PRA INSTALLED').trim()===groupName);
+ const otherGroups = getAllGroups().filter(g=>g!==groupName);
+ if(members.length > 0 && otherGroups.length === 0){
+   toast('Tidak bisa menghapus satu-satunya kelompok yang masih memiliki karyawan');
+   return;
+ }
+ const targetGroup = otherGroups[0] || 'PRA INSTALLED';
+ const msg = members.length > 0
+   ? `Hapus kelompok "${groupName}"? ${members.length} karyawan di dalamnya akan dipindahkan ke kelompok "${targetGroup}".`
+   : `Hapus nama kelompok kosong "${groupName}"?`;
+ if(!confirm(msg)) return;
+
+ if(members.length > 0){
+   db.employees.forEach(e=>{ if((e.dept||'PRA INSTALLED').trim()===groupName) e.dept=targetGroup; });
+ }
+ if(Array.isArray(db.customGroups)){
+   db.customGroups = db.customGroups.filter(g=>g!==groupName);
+ }
+ if(selectedQuotaGroup === groupName) selectedQuotaGroup = '';
+ if(histFilters.group === groupName) histFilters.group = '';
+ await save();
+ employeesPage();
+ toast('Kelompok berhasil dihapus');
 }
 function employeeForm(eid=''){
  let e=db.employees.find(x=>x.id===eid)||{};
@@ -991,7 +1122,7 @@ function render(){
     if (el) el.innerHTML = '<div class="panel"><h3>Terjadi kesalahan tampilan</h3><p class="muted">' + esc(err.message) + '</p><button class="btn cyan" onclick="location.reload()">Muat Ulang</button></div>';
   }
 }
-window.go=nav;window.closeModal=closeModal;window.setQuotaGroup=setQuotaGroup;window.employeeForm=employeeForm;window.deleteEmployee=deleteEmployee;window.deleteTransaction=deleteTransaction;window.typeForm=typeForm;window.toggleType=toggleType;window.backup=backup;window.restore=restore;window.resetPeriod=resetPeriod;window.exportCSV=exportCSV;window.exportExcelXLS=exportExcelXLS;window.checkAppUpdate=checkAppUpdate;
+window.go=nav;window.closeModal=closeModal;window.setQuotaGroup=setQuotaGroup;window.employeeForm=employeeForm;window.deleteEmployee=deleteEmployee;window.renameGroupModal=renameGroupModal;window.deleteGroupAction=deleteGroupAction;window.deleteTransaction=deleteTransaction;window.typeForm=typeForm;window.toggleType=toggleType;window.backup=backup;window.restore=restore;window.resetPeriod=resetPeriod;window.exportCSV=exportCSV;window.exportExcelXLS=exportExcelXLS;window.checkAppUpdate=checkAppUpdate;
 
 document.getElementById('logoutBtn').onclick = async () => {
   if (isOfflineLocal) {
@@ -1170,6 +1301,7 @@ async function applyAppUpdate(newVerLabel = '') {
 
     isUpdatingInBackground = false;
     if (sideBtn) sideBtn.textContent = '↻ Cek Pembaruan Aplikasi';
+    try { localStorage.setItem('pra_installed_just_updated_to', finalVer); } catch (e) {}
     showUpdateCompletedAndExit(finalVer);
   } catch (err) {
     isUpdatingInBackground = false;
@@ -1402,7 +1534,7 @@ if ("serviceWorker" in navigator) {
         localStorage.setItem(cleanKey, '1');
         if ('caches' in window) {
           const keys = await caches.keys();
-          await Promise.all(keys.filter(k => !k.includes('v12-4')).map(k => caches.delete(k)));
+          await Promise.all(keys.filter(k => !k.includes('v12-6')).map(k => caches.delete(k)));
         }
         const regs = await navigator.serviceWorker.getRegistrations();
         for (const r of regs) {
