@@ -32,6 +32,9 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
 .stock-list{display:grid;gap:14px}.stock-row{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:12px}.track{height:8px;background:#e6f0fb;border-radius:10px;overflow:hidden;grid-column:1/-1}.track span{height:100%;display:block;background:linear-gradient(90deg,#0877cf,#19c8ee);border-radius:10px}.quick{display:flex;gap:10px;flex-wrap:wrap}.btn{border-radius:10px;padding:10px 14px;background:var(--navy);color:#fff;font-weight:700;font-size:12px;box-shadow:0 4px 10px rgba(8,44,105,.10);transition:transform .18s,filter .18s}.btn:hover{transform:translateY(-1px);filter:brightness(1.04)}.btn.cyan{background:linear-gradient(120deg,#16b9ef,#0789d4);color:#fff}.btn.light{background:#edf4fa;color:var(--navy)}.btn.danger{background:#fff0f1;color:#c63b4b}.btn:disabled{opacity:.45;cursor:not-allowed}
 .table-wrap{overflow:auto;-webkit-overflow-scrolling:touch}table{width:100%;border-collapse:collapse;white-space:nowrap}th{text-align:left;color:#8290a5;font-size:10px;letter-spacing:.7px;text-transform:uppercase;font-weight:800;padding:11px 10px;border-bottom:1px solid var(--line);background:#f3f8fe}td{padding:12px 10px;border-bottom:1px solid #e9f1fa;font-size:12px}tr:last-child td{border-bottom:0}.pill{display:inline-block;border-radius:30px;padding:4px 8px;font-size:10px;font-weight:800;background:#e7f9f3;color:#168766}.pill.warn{background:#fff5e5;color:#ad7414}.pill.off{background:#f0f2f6;color:#778397}
 .page-title{display:flex;align-items:end;justify-content:space-between;margin:4px 0 20px;gap:12px}.page-title h1{font-size:22px;margin:0 0 4px}.page-title p{margin:0;color:var(--muted);font-size:12px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.field{display:grid;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:11px;font-weight:800;color:#59677e}.field input,.field select,.field textarea{width:100%;padding:11px 12px;border:1px solid #dfe6ef;border-radius:10px;background:#fff;color:var(--ink);outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #19c7dc20}.actions{display:flex;gap:8px;flex-wrap:wrap}.form-panel{max-width:860px}.empty{text-align:center;color:var(--muted);padding:26px}.update-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(120deg,#08488f,#0e8ad4);color:#fff;padding:12px 16px;border-radius:14px;margin-bottom:16px;box-shadow:0 8px 20px rgba(8,72,143,.22);flex-wrap:wrap}.update-banner b{font-size:13px;display:block}.update-banner small{font-size:11px;color:#d6f3ff}.update-banner .btn{background:#fff;color:var(--navy);padding:8px 13px;font-size:11px}
+.update-progress-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);color:#fff;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:700}
+.update-done-card{background:#fff;border-radius:20px;width:100%;max-width:400px;padding:24px 22px;box-shadow:0 24px 60px rgba(4,20,50,.38);border:1px solid #dce9f7;text-align:center;animation:popIn .2s ease-out}
+.update-done-icon{width:56px;height:56px;border-radius:50%;background:#e6f9f1;color:#129468;font-size:28px;display:grid;place-items:center;margin:0 auto 12px;font-weight:900}
 .notice{padding:12px 14px;background:#eafaff;color:#126b7b;border-radius:10px;font-size:12px;margin-bottom:14px}.overlay{display:none;position:fixed;inset:0;background:#07142c80;z-index:25}.hidden{display:none!important}.toast{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:#132544;color:#fff;padding:11px 15px;border-radius:12px;box-shadow:var(--shadow);z-index:90;font-size:12px;max-width:calc(100vw - 32px)}
 
 .group-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
@@ -292,6 +295,8 @@ const bootActions = document.getElementById('bootActions');
 const loginScreen = document.getElementById('loginScreen');
 const appShell = document.getElementById('appShell');
 const syncBadge = document.getElementById('syncBadge');
+const content = document.getElementById('content');
+let page = 'dashboard';
 
 function setSyncStatus(state, text) {
   syncBadge.className = 'status' + (state ? ' ' + state : '');
@@ -369,8 +374,7 @@ async function save() {
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.remove('hidden');clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>t.classList.add('hidden'),2800)}
 function closeModal(){document.getElementById('modalRoot').innerHTML=''}
-const content=document.getElementById('content');
-let page='dashboard';
+
 const titles={dashboard:'Dashboard',stock:'Penambahan Stok',exchange:'Penukaran Sarung Tangan',employees:'Pengelolaan Karyawan',types:'Jenis Sarung Tangan',history:'Riwayat Transaksi',backup:'Backup & Restore',settings:'Pengaturan'};
 const isDrawerMode=()=>innerWidth<=760||(matchMedia('(orientation: landscape)').matches&&innerHeight<=540);
 function nav(p){page=p;closeModal();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));document.getElementById('topTitle').textContent=titles[p];render();if(isDrawerMode())closeSide()}
@@ -685,7 +689,15 @@ function backup(){download(new Blob([JSON.stringify(db,null,2)],{type:'applicati
 function restore(){let f=document.getElementById('restoreFile').files[0];if(!f){toast('Pilih file backup terlebih dahulu');return}let r=new FileReader();r.onload=async ()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.employees)||!Array.isArray(x.types)||!Array.isArray(x.history))throw Error();if(!confirm('Ganti seluruh data saat ini di cloud dengan isi backup?'))return;db=normalizeDb(x);await save();nav('dashboard');toast('Data berhasil dipulihkan & disinkronkan')}catch(e){toast('File backup tidak valid')}};r.readAsText(f)}
 function settingsPage(){content.innerHTML=heading('Pengaturan','Atur periode reset kuota penukaran.')+`<div class="panel form-panel"><div class="notice">Reset periode mengembalikan kuota Penukaran semua karyawan menjadi 0/3. Setiap reset ketiga, jatah Tanpa penukaran tersedia kembali.</div><h3>Periode Penukaran</h3><p class="muted">Periode aktif: <b>${db.period}</b> • Total reset tercatat: <b>${db.resetCount||0}</b></p><button class="btn cyan" onclick="resetPeriod()">↻ Mulai Periode Reset Berikutnya</button><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Identitas, Versi & Pembaruan</h3><p class="muted">GloveTrack — PRA INSTALLED • <b>${esc(APP_VERSION)}</b></p><p style="margin:8px 0 12px"><button type="button" class="btn light" onclick="checkAppUpdate(false)">↻ Cek & Terapkan Pembaruan</button></p><p class="muted">Akun aktif: <b>${esc(currentUser?.email || (isOfflineLocal ? 'Mode Lokal (Offline)' : '-'))}</b></p><p class="muted">Penyimpanan: ${isOfflineLocal ? 'LocalStorage Perangkat (Mode Offline)' : 'Firebase Firestore Cloud (Sinkronisasi otomatis antarperangkat)'}.</p></div>`}
 async function resetPeriod(){if(!confirm('Mulai periode baru? Kuota Penukaran semua karyawan akan direset.'))return;db.period=(db.period||1)+1;db.resetCount=(db.resetCount||0)+1;db.employees.forEach(e=>{e.normalUsed=0;if(db.resetCount%3===0)e.exceptionUsed=false});db.history.push({id:id(),kind:'Reset periode',date:new Date().toISOString(),qty:0,status:'Berhasil',note:'Periode '+db.period});await save();settingsPage();toast('Periode baru dimulai')}
-function render(){({dashboard,stock:stockPage,exchange:exchangePage,employees:employeesPage,types:typesPage,history:historyPage,backup:backupPage,settings:settingsPage}[page]||dashboard)()}
+function render(){
+  try {
+    ({dashboard,stock:stockPage,exchange:exchangePage,employees:employeesPage,types:typesPage,history:historyPage,backup:backupPage,settings:settingsPage}[page]||dashboard)();
+  } catch (err) {
+    console.error('Render error:', err);
+    const el = document.getElementById('content');
+    if (el) el.innerHTML = '<div class="panel"><h3>Terjadi kesalahan tampilan</h3><p class="muted">' + esc(err.message) + '</p><button class="btn cyan" onclick="location.reload()">Muat Ulang</button></div>';
+  }
+}
 window.go=nav;window.closeModal=closeModal;window.setQuotaGroup=setQuotaGroup;window.employeeForm=employeeForm;window.deleteEmployee=deleteEmployee;window.deleteTransaction=deleteTransaction;window.typeForm=typeForm;window.toggleType=toggleType;window.backup=backup;window.restore=restore;window.resetPeriod=resetPeriod;window.exportCSV=exportCSV;window.checkAppUpdate=checkAppUpdate;
 
 document.getElementById('logoutBtn').onclick = async () => {
@@ -702,40 +714,201 @@ document.getElementById('logoutBtn').onclick = async () => {
   }
 };
 
-async function applyAppUpdate(newVerLabel = '') {
-  toast(newVerLabel ? 'Memperbarui ke ' + newVerLabel + '...' : 'Menerapkan pembaruan aplikasi...');
+let isUpdatingInBackground = false;
+let pendingRemoteVersion = '';
+
+function showUpdateCompletedAndExit(verLabel) {
+  const label = verLabel || pendingRemoteVersion || 'terbaru';
+  const banner = document.getElementById('updateBanner');
+  if (banner) banner.classList.add('hidden');
+
+  // Show system/web notification if permitted
   try {
-    if ('serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      for (const r of regs) {
-        if (r.waiting) r.waiting.postMessage({ type: 'SKIP_WAITING' });
-        await r.update().catch(() => {});
-      }
-    }
-    if ('caches' in window) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map(k => caches.delete(k)));
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('GloveTrack Berhasil Diperbarui', {
+        body: 'Pembaruan ke versi ' + label + ' selesai. Aplikasi akan keluar otomatis untuk menerapkan versi baru.',
+        icon: './glovetrack-icon-192.png'
+      });
     }
   } catch (e) {}
-  setTimeout(() => {
-    const url = new URL(location.href);
-    url.searchParams.set('v', Date.now());
-    location.replace(url.toString());
-  }, 600);
+
+  toast('Pembaruan ke ' + label + ' berhasil! Aplikasi akan keluar otomatis...');
+
+  // Show clear on-screen completion dialog with countdown & auto-exit
+  const modalRoot = document.getElementById('modalRoot');
+  if (modalRoot) {
+    modalRoot.innerHTML = `<div class="modal-backdrop">
+      <div class="update-done-card">
+        <div class="update-done-icon">✓</div>
+        <h3 style="margin:0 0 6px;color:var(--navy);font-size:18px">Pembaruan Berhasil!</h3>
+        <p style="margin:0 0 12px;color:var(--ink);font-size:13px">GloveTrack telah berhasil diperbarui ke <b>${esc(label)}</b>.</p>
+        <p style="margin:0 0 16px;color:var(--muted);font-size:12px" id="exitCountdownText">Aplikasi akan otomatis keluar dalam <b>3</b> detik. Buka kembali ikon GloveTrack untuk memakai versi baru.</p>
+        <button type="button" class="btn cyan" style="width:100%;padding:11px" id="exitAppNowBtn">Keluar Sekarang</button>
+      </div>
+    </div>`;
+  }
+
+  const performExit = () => {
+    try { window.close(); } catch (e) {}
+    // Fallback for mobile browsers / Android WebAPK where window.close() may be restricted
+    setTimeout(() => {
+      document.body.innerHTML = `<div style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#062457;color:#fff;text-align:center;font-family:system-ui,sans-serif">
+        <div style="max-width:360px">
+          <div style="font-size:48px;margin-bottom:12px">✅</div>
+          <h2 style="margin:0 0 8px;font-size:20px">Pembaruan ${esc(label)} Selesai</h2>
+          <p style="margin:0 0 18px;font-size:13px;color:#cde4ff;line-height:1.5">Silakan tutup jendela ini atau buka kembali aplikasi <b>GloveTrack</b> dari layar utama Anda.</p>
+          <button type="button" onclick="location.replace(location.origin + location.pathname + '?v=' + Date.now())" style="background:#16b9ef;color:#fff;border:0;border-radius:10px;padding:11px 18px;font-weight:700;font-size:13px;cursor:pointer">Buka Versi Baru Sekarang</button>
+        </div>
+      </div>`;
+    }, 250);
+  };
+
+  const exitBtn = document.getElementById('exitAppNowBtn');
+  if (exitBtn) exitBtn.onclick = performExit;
+
+  let sec = 3;
+  const timer = setInterval(() => {
+    sec -= 1;
+    const txt = document.getElementById('exitCountdownText');
+    if (txt && sec > 0) {
+      txt.innerHTML = 'Aplikasi akan otomatis keluar dalam <b>' + sec + '</b> detik. Buka kembali ikon GloveTrack untuk memakai versi baru.';
+    }
+    if (sec <= 0) {
+      clearInterval(timer);
+      performExit();
+    }
+  }, 1000);
+}
+
+async function applyAppUpdate(newVerLabel = '') {
+  if (isUpdatingInBackground) {
+    toast('Pembaruan sedang berjalan di latar belakang, Anda tetap bisa menggunakan aplikasi.');
+    return;
+  }
+  isUpdatingInBackground = true;
+  if (newVerLabel) pendingRemoteVersion = newVerLabel;
+
+  // Request notification permission softly so user gets notified when done
+  try {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  } catch (e) {}
+
+  // Keep UI completely usable while updating in background!
+  const banner = document.getElementById('updateBanner');
+  if (banner && !banner.classList.contains('hidden')) {
+    document.getElementById('updateBannerTitle').textContent =
+      'Memperbarui ke ' + (pendingRemoteVersion || 'versi baru') + ' di latar belakang...';
+    document.getElementById('updateBannerSub').textContent =
+      'Anda tetap bisa menggunakan aplikasi seperti biasa. Notifikasi akan muncul setelah selesai.';
+    const actionsEl = banner.querySelector('.actions');
+    if (actionsEl) {
+      actionsEl.innerHTML = '<span class="update-progress-pill">↻ Mengunduh pembaruan...</span>';
+    }
+  }
+
+  const sideBtn = document.getElementById('checkUpdateBtn');
+  if (sideBtn) {
+    sideBtn.textContent = '↻ Memperbarui di latar...';
+  }
+
+  toast('Memperbarui di latar belakang — Anda tetap bisa memakai aplikasi.');
+
+  try {
+    // 1. Trigger Service Worker update in background without forcing immediate reload
+    let swUpdated = false;
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await reg.update().catch(() => {});
+        const targetWorker = reg.waiting || reg.installing;
+        if (targetWorker) {
+          await new Promise((resolve) => {
+            if (targetWorker.state === 'installed') {
+              targetWorker.postMessage({ type: 'SKIP_WAITING' });
+              swUpdated = true;
+              resolve();
+              return;
+            }
+            const onState = () => {
+              if (targetWorker.state === 'installed') {
+                targetWorker.removeEventListener('statechange', onState);
+                targetWorker.postMessage({ type: 'SKIP_WAITING' });
+                swUpdated = true;
+                resolve();
+              } else if (targetWorker.state === 'redundant') {
+                targetWorker.removeEventListener('statechange', onState);
+                resolve();
+              }
+            };
+            targetWorker.addEventListener('statechange', onState);
+            setTimeout(resolve, 12000);
+          });
+        }
+      }
+    }
+
+    // 2. Also download and store fresh files in Cache Storage so next launch uses the new version immediately
+    const freshHtmlRes = await fetch('./index.html?nocache=' + Date.now(), { cache: 'reload' });
+    if (!freshHtmlRes.ok) throw new Error('Gagal mengunduh file pembaruan');
+    const freshHtmlText = await freshHtmlRes.text();
+    const verMatch = freshHtmlText.match(/const APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+    const finalVer = verMatch ? verMatch[1] : (pendingRemoteVersion || 'terbaru');
+
+    if ('caches' in window) {
+      const targetCacheName = 'glovetrack-pra-installed-' + finalVer.replace(/[^a-zA-Z0-9_-]/g, '-');
+      const cache = await caches.open(targetCacheName);
+      await cache.put('./index.html', new Response(freshHtmlText, {
+        headers: { 'Content-Type': 'text/html; charset=utf-8' }
+      }));
+      await cache.put('./', new Response(freshHtmlText, {
+        headers: { 'Content-Type': 'text/html; charset=utf-8' }
+      }));
+      const otherAssets = ['./manifest.webmanifest', './pra-installed-logo.jpg', './glovetrack-icon-192.png', './glovetrack-icon-512.png', './apple-touch-icon.png'];
+      await Promise.all(otherAssets.map(u => fetch(u + '?v=' + Date.now(), { cache: 'reload' }).then(r => { if (r.ok) return cache.put(u, r); }).catch(() => {})));
+      const allKeys = await caches.keys();
+      await Promise.all(allKeys.filter(k => k !== targetCacheName).map(k => caches.delete(k)));
+    }
+
+    if ('serviceWorker' in navigator && !swUpdated) {
+      await navigator.serviceWorker.register('./service-worker.js?v=' + Date.now()).catch(() => {});
+    }
+
+    isUpdatingInBackground = false;
+    if (sideBtn) sideBtn.textContent = '↻ Cek Pembaruan Aplikasi';
+    showUpdateCompletedAndExit(finalVer);
+  } catch (err) {
+    isUpdatingInBackground = false;
+    if (sideBtn) sideBtn.textContent = '↻ Cek Pembaruan Aplikasi';
+    toast('Pembaruan tertunda karena koneksi lemah. Silakan coba lagi nanti.');
+  }
 }
 
 function showUpdateBanner(remoteVer) {
+  if (isUpdatingInBackground) return;
+  if (remoteVer) pendingRemoteVersion = remoteVer;
   const b = document.getElementById('updateBanner');
   if (!b) return;
   document.getElementById('updateBannerTitle').textContent = remoteVer
     ? 'Pembaruan ' + remoteVer + ' tersedia!'
     : 'Pembaruan aplikasi tersedia!';
   document.getElementById('updateBannerSub').textContent =
-    'Versi aktif saat ini ' + APP_VERSION + '. Ketuk Perbarui Sekarang tanpa perlu install ulang.';
+    'Versi aktif saat ini ' + APP_VERSION + '. Ketuk Perbarui Sekarang — Anda tetap bisa memakai aplikasi selama proses berjalan.';
+  const actionsEl = b.querySelector('.actions');
+  if (actionsEl) {
+    actionsEl.innerHTML = '<button type="button" class="btn" id="applyUpdateNowBtn">Perbarui Sekarang</button><button type="button" class="btn light" id="dismissUpdateBtn" style="background:rgba(255,255,255,.18);color:#fff">Nanti</button>';
+    document.getElementById('applyUpdateNowBtn').onclick = () => applyAppUpdate(pendingRemoteVersion);
+    document.getElementById('dismissUpdateBtn').onclick = () => b.classList.add('hidden');
+  }
   b.classList.remove('hidden');
 }
 
 async function checkAppUpdate(silent = false) {
+  if (isUpdatingInBackground) {
+    if (!silent) toast('Pembaruan sedang berjalan di latar belakang...');
+    return;
+  }
   const btn = document.getElementById('checkUpdateBtn');
   if (!silent && btn) btn.textContent = '↻ Memeriksa versi...';
   try {
@@ -743,12 +916,13 @@ async function checkAppUpdate(silent = false) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) await reg.update().catch(() => {});
     }
-    const res = await fetch('./index.html?v_check=' + Date.now(), { cache: 'no-store' });
+    const res = await fetch('./index.html?v_check=' + Date.now(), { cache: 'reload' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const htmlText = await res.text();
     const match = htmlText.match(/const APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
     const remoteVer = match ? match[1] : APP_VERSION;
     if (remoteVer && remoteVer !== APP_VERSION) {
+      pendingRemoteVersion = remoteVer;
       showUpdateBanner(remoteVer);
       if (!silent) {
         await applyAppUpdate(remoteVer);
@@ -759,12 +933,12 @@ async function checkAppUpdate(silent = false) {
   } catch (e) {
     if (!silent) toast('Gagal memeriksa pembaruan. Periksa koneksi internet.');
   } finally {
-    if (!silent && btn) btn.textContent = '↻ Cek Pembaruan Aplikasi';
+    if (!silent && !isUpdatingInBackground && btn) btn.textContent = '↻ Cek Pembaruan Aplikasi';
   }
 }
 
 document.getElementById('checkUpdateBtn').onclick = () => checkAppUpdate(false);
-document.getElementById('applyUpdateNowBtn').onclick = () => applyAppUpdate();
+document.getElementById('applyUpdateNowBtn').onclick = () => applyAppUpdate(pendingRemoteVersion);
 document.getElementById('dismissUpdateBtn').onclick = () => document.getElementById('updateBanner').classList.add('hidden');
 setTimeout(() => checkAppUpdate(true), 2500);
 </script>
@@ -881,6 +1055,7 @@ onAuthStateChanged(auth, async (user) => {
   if (user) {
     loginScreen.classList.add('hidden');
     appShell.classList.remove('hidden');
+    if (!content.innerHTML.trim()) render();
     // Run cloud sync in background without blocking the UI
     startCloudSync(user);
   } else {
