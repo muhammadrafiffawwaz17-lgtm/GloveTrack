@@ -136,14 +136,14 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
 </head>
 <body>
 
-<div id="bootScreen" class="auth-screen">
+<div id="bootScreen" class="auth-screen hidden">
   <div class="auth-card">
     <img src="pra-installed-logo.jpg" alt="Logo PRA INSTALLED">
     <h2>GloveTrack Cloud</h2>
-    <p id="bootMsg">Menghubungkan ke server sinkronisasi...</p>
-    <div id="bootActions" class="hidden" style="margin-top:14px;display:grid;gap:8px">
-      <button type="button" class="btn cyan" id="btnForceLogin" style="width:100%;padding:11px">Lanjut ke Halaman Login</button>
-      <button type="button" class="btn light" id="btnOfflineMode" style="width:100%;padding:11px">Buka Mode Offline Lokal</button>
+    <p id="bootMsg">Menyiapkan aplikasi...</p>
+    <div id="bootActions" style="margin-top:14px;display:grid;gap:8px">
+      <button type="button" class="btn cyan" id="btnOfflineMode" style="width:100%;padding:11px">Buka Aplikasi Sekarang</button>
+      <button type="button" class="btn light" id="btnForceLogin" style="width:100%;padding:11px">Ke Halaman Login</button>
     </div>
   </div>
 </div>
@@ -273,12 +273,15 @@ function normalizeDb(raw) {
   return data;
 }
 
+const SESSION_HINT_KEY = 'pra_installed_logged_in_hint';
+const DIRTY_SYNC_KEY = 'pra_installed_dirty_sync';
 let localInitial = null;
 try { localInitial = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 let db = normalizeDb(localInitial);
 let currentUser = null;
 let isOfflineLocal = false;
 let cloudSaveFn = null;
+let cloudRetryFn = null;
 let cloudSignOutFn = null;
 let authResolved = false;
 let selectedQuotaGroup = '';
@@ -307,13 +310,13 @@ function showLoginScreen(reasonMsg = '') {
   }
 }
 
-function enterLocalOfflineMode() {
+function enterLocalOfflineMode(statusText = '● Mode Lokal') {
   authResolved = true;
   isOfflineLocal = true;
   bootScreen.classList.add('hidden');
   loginScreen.classList.add('hidden');
   appShell.classList.remove('hidden');
-  setSyncStatus('syncing', '● Mode Lokal');
+  setSyncStatus('syncing', statusText);
   render();
   notifyVersionUpdatedIfNeeded();
 }
@@ -326,18 +329,28 @@ function notifyVersionUpdatedIfNeeded() {
   localStorage.setItem(SEEN_VER_KEY, APP_VERSION);
 }
 
-setTimeout(() => {
-  if (!authResolved) {
-    bootMsg.textContent = 'Koneksi ke server lambat atau terhambat jaringan.';
-    bootActions.classList.remove('hidden');
-  }
-}, 2000);
+// Instant startup without waiting for slow Wi-Fi / Firebase
+if (localStorage.getItem(SESSION_HINT_KEY) === '1' || localInitial) {
+  bootScreen.classList.add('hidden');
+  loginScreen.classList.add('hidden');
+  appShell.classList.remove('hidden');
+  setSyncStatus('syncing', '↻ Menghubungkan...');
+  render();
+  notifyVersionUpdatedIfNeeded();
+} else {
+  showLoginScreen();
+}
 
-setTimeout(() => {
-  if (!authResolved) {
-    showLoginScreen('Server cloud lambat merespons. Silakan coba masuk atau gunakan Mode Lokal.');
+syncBadge.style.cursor = 'pointer';
+syncBadge.title = 'Ketuk untuk sinkronisasi ulang';
+syncBadge.onclick = async () => {
+  if (cloudRetryFn) {
+    toast('Mencoba menyinkronkan ke cloud...');
+    await cloudRetryFn();
+  } else {
+    toast('Menyimpan di memori lokal perangkat');
   }
-}, 3500);
+};
 
 document.getElementById('btnForceLogin').onclick = () => showLoginScreen();
 document.getElementById('btnOfflineMode').onclick = () => enterLocalOfflineMode();
@@ -345,8 +358,11 @@ document.getElementById('loginOfflineBtn').onclick = () => enterLocalOfflineMode
 
 async function save() {
   localStorage.setItem(KEY, JSON.stringify(db));
+  localStorage.setItem(DIRTY_SYNC_KEY, '1');
   if (cloudSaveFn && currentUser && !isOfflineLocal) {
-    await cloudSaveFn();
+    cloudSaveFn(); // non-blocking background sync so UI never freezes
+  } else {
+    setSyncStatus('syncing', '● Tersimpan Lokal');
   }
 }
 
@@ -753,10 +769,10 @@ document.getElementById('dismissUpdateBtn').onclick = () => document.getElementB
 setTimeout(() => checkAppUpdate(true), 2500);
 </script>
 
-<script type="module" onerror="showLoginScreen('Gagal memuat modul Firebase. Silakan login atau pakai Mode Lokal.')">
+<script type="module" onerror="setSyncStatus('syncing','● Mode Lokal')">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCQZB5EwbiIAVl9ckEkjLs7zbTCQcZFaMY",
@@ -770,7 +786,11 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const firestore = getFirestore(app);
+// Enable local persistence + auto-detect long polling so weak/restricted Wi-Fi doesn't hang WebChannel
+const firestore = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  experimentalAutoDetectLongPolling: true
+});
 
 let unsubscribeDoc = null;
 let isRemoteUpdate = false;
@@ -780,52 +800,65 @@ cloudSaveFn = async () => {
   setSyncStatus('syncing', '↻ Menyinkronkan...');
   try {
     const userDocRef = doc(firestore, 'glovetrack_users', currentUser.uid);
-    await setDoc(userDocRef, { ...db, updatedAt: new Date().toISOString() });
+    await Promise.race([
+      setDoc(userDocRef, { ...db, updatedAt: new Date().toISOString() }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('save_timeout')), 8000))
+    ]);
+    localStorage.removeItem(DIRTY_SYNC_KEY);
     setSyncStatus('', '● Cloud Sinkron');
   } catch (err) {
-    console.error(err);
-    setSyncStatus('err', '⚠ Offline / Gagal Sync');
-    toast('Tersimpan lokal, gagal sinkron ke cloud');
+    console.warn('Sync tertunda:', err);
+    setSyncStatus('err', '● Lokal (Antre Sync)');
+  }
+};
+
+cloudRetryFn = async () => {
+  if (currentUser) {
+    isOfflineLocal = false;
+    await startCloudSync(currentUser);
+  } else {
+    showLoginScreen('Silakan masuk untuk menghubungkan sinkronisasi cloud.');
   }
 };
 
 cloudSignOutFn = async () => {
+  localStorage.removeItem(SESSION_HINT_KEY);
   await signOut(auth);
 };
 
 async function startCloudSync(user) {
   currentUser = user;
   isOfflineLocal = false;
+  localStorage.setItem(SESSION_HINT_KEY, '1');
   const userDocRef = doc(firestore, 'glovetrack_users', user.uid);
-  setSyncStatus('syncing', '↻ Memuat data...');
+  setSyncStatus('syncing', '↻ Sinkron Latar...');
 
-  try {
-    const snap = await Promise.race([
-      getDoc(userDocRef),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000))
-    ]);
-    if (!snap.exists()) {
-      let localRaw = null;
-      try { localRaw = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-      db = normalizeDb(localRaw);
-      await setDoc(userDocRef, { ...db, updatedAt: new Date().toISOString() });
-    } else {
-      db = normalizeDb(snap.data());
-      localStorage.setItem(KEY, JSON.stringify(db));
+  // If there were unsynced offline edits, push them first
+  if (localStorage.getItem(DIRTY_SYNC_KEY) === '1') {
+    await cloudSaveFn();
+  } else {
+    try {
+      const snap = await Promise.race([
+        getDoc(userDocRef),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))
+      ]);
+      if (!snap.exists()) {
+        await setDoc(userDocRef, { ...db, updatedAt: new Date().toISOString() });
+      } else {
+        db = normalizeDb(snap.data());
+        localStorage.setItem(KEY, JSON.stringify(db));
+        render();
+      }
+      setSyncStatus('', '● Cloud Sinkron');
+    } catch (e) {
+      console.warn('Wi-Fi lambat, tetap memakai data lokal:', e);
+      setSyncStatus('err', '● Lokal (Wi-Fi Lambat)');
     }
-    setSyncStatus('', '● Cloud Sinkron');
-    render();
-    notifyVersionUpdatedIfNeeded();
-  } catch (e) {
-    console.error(e);
-    setSyncStatus('err', '⚠ Mode Lokal (Sync lambat)');
-    render();
-    notifyVersionUpdatedIfNeeded();
   }
 
   if (unsubscribeDoc) unsubscribeDoc();
   unsubscribeDoc = onSnapshot(userDocRef, (snapshot) => {
-    if (!snapshot.exists()) return;
+    if (!snapshot.exists() || localStorage.getItem(DIRTY_SYNC_KEY) === '1') return;
     isRemoteUpdate = true;
     db = normalizeDb(snapshot.data());
     localStorage.setItem(KEY, JSON.stringify(db));
@@ -833,8 +866,8 @@ async function startCloudSync(user) {
     render();
     isRemoteUpdate = false;
   }, (err) => {
-    console.error(err);
-    setSyncStatus('err', '⚠ Koneksi terputus');
+    console.warn('Snapshot listener:', err);
+    setSyncStatus('err', '● Lokal (Offline)');
   });
 }
 
@@ -842,25 +875,26 @@ const loginForm = document.getElementById('loginForm');
 const loginErr = document.getElementById('loginErr');
 const loginBtn = document.getElementById('loginBtn');
 
-setTimeout(() => {
-  if (!authResolved) {
-    showLoginScreen('Koneksi Firebase lambat atau terblokir. Silakan login atau gunakan Mode Lokal.');
-  }
-}, 2500);
-
 onAuthStateChanged(auth, async (user) => {
   authResolved = true;
-  if (isOfflineLocal && !user) return;
   bootScreen.classList.add('hidden');
   if (user) {
     loginScreen.classList.add('hidden');
     appShell.classList.remove('hidden');
-    await startCloudSync(user);
+    // Run cloud sync in background without blocking the UI
+    startCloudSync(user);
   } else {
     if (unsubscribeDoc) { unsubscribeDoc(); unsubscribeDoc = null; }
     currentUser = null;
-    appShell.classList.add('hidden');
-    loginScreen.classList.remove('hidden');
+    if (isOfflineLocal || localStorage.getItem(KEY)) {
+      // Keep app usable offline if local data exists
+      appShell.classList.remove('hidden');
+      loginScreen.classList.add('hidden');
+      setSyncStatus('syncing', '● Mode Lokal');
+    } else {
+      appShell.classList.add('hidden');
+      loginScreen.classList.remove('hidden');
+    }
   }
 });
 
@@ -873,13 +907,17 @@ loginForm.onsubmit = async (e) => {
   try {
     await signInWithEmailAndPassword(auth, f.get('email').trim(), f.get('password'));
   } catch (err) {
-    loginErr.textContent = 'Email atau password salah, atau koneksi ke Firebase terhambat.';
+    loginErr.textContent = 'Email atau password salah, atau Wi-Fi terlalu lemah untuk login saat ini.';
     loginErr.classList.remove('hidden');
   } finally {
     loginBtn.disabled = false;
     loginBtn.textContent = 'Masuk & Sinkronkan';
   }
 };
+
+window.addEventListener('online', () => {
+  if (currentUser && !isOfflineLocal) cloudSaveFn();
+});
 </script>
 
 <script>
