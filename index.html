@@ -185,7 +185,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
  </nav>
  <div class="side-bottom">
   <div>GloveTrack • PRA INSTALLED</div>
-  <span class="ver-pill" id="appVersionBadge">Versi v11.5</span>
+  <span class="ver-pill" id="appVersionBadge">Versi v12.2</span>
   <div>Sinkron otomatis via Firebase Cloud.</div>
   <button type="button" class="update-btn" id="checkUpdateBtn">↻ Cek Pembaruan Aplikasi</button>
  </div>
@@ -221,7 +221,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
 <div id="toast" class="toast hidden"></div>
 
 <script>
-const APP_VERSION = 'v11.5';
+const APP_VERSION = 'v12.2';
 const KEY = 'pra_installed_glove_manager_v1';
 const SEEN_VER_KEY = 'pra_installed_seen_version';
 const id = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -940,7 +940,12 @@ async function checkAppUpdate(silent = false) {
 document.getElementById('checkUpdateBtn').onclick = () => checkAppUpdate(false);
 document.getElementById('applyUpdateNowBtn').onclick = () => applyAppUpdate(pendingRemoteVersion);
 document.getElementById('dismissUpdateBtn').onclick = () => document.getElementById('updateBanner').classList.add('hidden');
-setTimeout(() => checkAppUpdate(true), 2500);
+setTimeout(() => checkAppUpdate(true), 1500);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    checkAppUpdate(true);
+  }
+});
 </script>
 
 <script type="module" onerror="setSyncStatus('syncing','● Mode Lokal')">
@@ -1099,31 +1104,28 @@ window.addEventListener('online', () => {
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
     try {
-      const cleanKey = 'glovetrack_cleaned_' + APP_VERSION;
-      if (!sessionStorage.getItem(cleanKey)) {
-        sessionStorage.setItem(cleanKey, '1');
+      const cleanKey = 'glovetrack_purged_' + APP_VERSION;
+      if (!localStorage.getItem(cleanKey)) {
+        localStorage.setItem(cleanKey, '1');
         if ('caches' in window) {
           const keys = await caches.keys();
-          const oldKeys = keys.filter(k => !k.includes('v12-0'));
-          if (oldKeys.length > 0) {
-            await Promise.all(oldKeys.map(k => caches.delete(k)));
-          }
+          await Promise.all(keys.filter(k => !k.includes('v12-2')).map(k => caches.delete(k)));
         }
         const regs = await navigator.serviceWorker.getRegistrations();
         for (const r of regs) {
-          await r.update().catch(() => {});
+          await r.unregister().catch(() => {});
         }
       }
     } catch (e) {}
 
-    navigator.serviceWorker.register("./service-worker.js").then(reg => {
+    navigator.serviceWorker.register("./service-worker.js?v=" + APP_VERSION).then(reg => {
+      reg.update().catch(() => {});
       reg.addEventListener("updatefound", () => {
         const nw = reg.installing;
         if (!nw) return;
         nw.addEventListener("statechange", () => {
           if (nw.state === "installed" && navigator.serviceWorker.controller) {
-            showUpdateBanner('');
-            toast("Pembaruan aplikasi siap dipasang.");
+            checkAppUpdate(true);
           }
         });
       });
