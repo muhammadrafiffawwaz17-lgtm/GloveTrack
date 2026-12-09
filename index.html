@@ -65,7 +65,11 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
   <div class="auth-card">
     <img src="pra-installed-logo.jpg" alt="Logo PRA INSTALLED">
     <h2>GloveTrack Cloud</h2>
-    <p>Menghubungkan ke server sinkronisasi...</p>
+    <p id="bootMsg">Menghubungkan ke server sinkronisasi...</p>
+    <div id="bootActions" class="hidden" style="margin-top:14px;display:grid;gap:8px">
+      <button type="button" class="btn cyan" id="btnForceLogin" style="width:100%;padding:11px">Lanjut ke Halaman Login</button>
+      <button type="button" class="btn light" id="btnOfflineMode" style="width:100%;padding:11px">Buka Mode Offline Lokal</button>
+    </div>
   </div>
 </div>
 
@@ -80,6 +84,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
       <div class="field"><label>Password</label><input type="password" name="password" required placeholder="••••••••"></div>
       <button class="btn cyan" style="width:100%;padding:12px;margin-top:6px" id="loginBtn">Masuk & Sinkronkan</button>
     </form>
+    <button type="button" class="btn light" id="loginOfflineBtn" style="width:100%;padding:10px;margin-top:10px">Gunakan Mode Lokal Tanpa Login</button>
   </div>
 </div>
 
@@ -119,25 +124,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
 <div id="modalRoot"></div>
 <div id="toast" class="toast hidden"></div>
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyCQZB5EwbiIAVl9ckEkjLs7zbTCQcZFaMY",
-  authDomain: "glove-track.firebaseapp.com",
-  projectId: "glove-track",
-  storageBucket: "glove-track.firebasestorage.app",
-  messagingSenderId: "1093124270866",
-  appId: "1:1093124270866:web:1c52aaa8d4e62be05e21cb",
-  measurementId: "G-VYEPX97MSV"
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const firestore = getFirestore(app);
-
+<script>
 const KEY = 'pra_installed_glove_manager_v1';
 const id = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const defaults = () => ({
@@ -160,12 +147,6 @@ const roster = [
   ['Aditya Ramadhani','Kotak Bawah'],['Hafid Ridwan Afandi','Kotak Bawah'],['Agus Triyono','Kotak Bawah'],['Adi Angga Syahputra','Kotak Bawah'],['Muhamad Sohirin','Kotak Bawah'],['Muhammad Ariyanto','Kotak Bawah'],
   ['Chen Zhihao','Tambahan'],['Jing yujun','Tambahan']
 ];
-
-let db = defaults();
-let currentUser = null;
-let unsubscribeDoc = null;
-let isRemoteUpdate = false;
-let selectedQuotaGroup = '';
 
 function normalizeDb(raw) {
   const data = raw && typeof raw === 'object' ? raw : defaults();
@@ -197,115 +178,76 @@ function normalizeDb(raw) {
   return data;
 }
 
+let localInitial = null;
+try { localInitial = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+let db = normalizeDb(localInitial);
+let currentUser = null;
+let isOfflineLocal = false;
+let cloudSaveFn = null;
+let cloudSignOutFn = null;
+let authResolved = false;
+let selectedQuotaGroup = '';
+
+const bootScreen = document.getElementById('bootScreen');
+const bootMsg = document.getElementById('bootMsg');
+const bootActions = document.getElementById('bootActions');
+const loginScreen = document.getElementById('loginScreen');
+const appShell = document.getElementById('appShell');
 const syncBadge = document.getElementById('syncBadge');
+
 function setSyncStatus(state, text) {
   syncBadge.className = 'status' + (state ? ' ' + state : '');
   syncBadge.textContent = text;
 }
 
+function showLoginScreen(reasonMsg = '') {
+  authResolved = true;
+  bootScreen.classList.add('hidden');
+  appShell.classList.add('hidden');
+  loginScreen.classList.remove('hidden');
+  const loginErr = document.getElementById('loginErr');
+  if (reasonMsg) {
+    loginErr.textContent = reasonMsg;
+    loginErr.classList.remove('hidden');
+  }
+}
+
+function enterLocalOfflineMode() {
+  authResolved = true;
+  isOfflineLocal = true;
+  bootScreen.classList.add('hidden');
+  loginScreen.classList.add('hidden');
+  appShell.classList.remove('hidden');
+  setSyncStatus('syncing', '● Mode Lokal');
+  render();
+  toast('Berjalan di mode lokal (tersimpan di perangkat)');
+}
+
+// Batas waktu otomatis 4 detik agar tidak pernah macet di layar menghubungkan
+setTimeout(() => {
+  if (!authResolved) {
+    bootMsg.textContent = 'Koneksi ke server lambat atau terhambat jaringan.';
+    bootActions.classList.remove('hidden');
+  }
+}, 4000);
+
+// Jika 8 detik modul Firebase belum merespons sama sekali, otomatis arahkan ke layar login
+setTimeout(() => {
+  if (!authResolved) {
+    showLoginScreen('Server cloud lambat merespons. Silakan coba masuk atau gunakan Mode Lokal.');
+  }
+}, 8000);
+
+document.getElementById('btnForceLogin').onclick = () => showLoginScreen();
+document.getElementById('btnOfflineMode').onclick = () => enterLocalOfflineMode();
+document.getElementById('loginOfflineBtn').onclick = () => enterLocalOfflineMode();
+
 async function save() {
   localStorage.setItem(KEY, JSON.stringify(db));
-  if (!currentUser || isRemoteUpdate) return;
-  setSyncStatus('syncing', '↻ Menyinkronkan...');
-  try {
-    const userDocRef = doc(firestore, 'glovetrack_users', currentUser.uid);
-    await setDoc(userDocRef, { ...db, updatedAt: new Date().toISOString() });
-    setSyncStatus('', '● Cloud Sinkron');
-  } catch (err) {
-    console.error(err);
-    setSyncStatus('err', '⚠ Offline / Gagal Sync');
-    toast('Tersimpan lokal, gagal sinkron ke cloud');
+  if (cloudSaveFn && currentUser && !isOfflineLocal) {
+    await cloudSaveFn();
   }
 }
-
-async function startCloudSync(user) {
-  currentUser = user;
-  const userDocRef = doc(firestore, 'glovetrack_users', user.uid);
-  setSyncStatus('syncing', '↻ Memuat data...');
-
-  try {
-    const snap = await getDoc(userDocRef);
-    if (!snap.exists()) {
-      let localRaw = null;
-      try { localRaw = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-      db = normalizeDb(localRaw);
-      await setDoc(userDocRef, { ...db, updatedAt: new Date().toISOString() });
-    } else {
-      db = normalizeDb(snap.data());
-      localStorage.setItem(KEY, JSON.stringify(db));
-    }
-    setSyncStatus('', '● Cloud Sinkron');
-    render();
-  } catch (e) {
-    console.error(e);
-    setSyncStatus('err', '⚠ Gagal memuat cloud');
-  }
-
-  if (unsubscribeDoc) unsubscribeDoc();
-  unsubscribeDoc = onSnapshot(userDocRef, (snapshot) => {
-    if (!snapshot.exists()) return;
-    isRemoteUpdate = true;
-    db = normalizeDb(snapshot.data());
-    localStorage.setItem(KEY, JSON.stringify(db));
-    setSyncStatus('', '● Cloud Sinkron');
-    render();
-    isRemoteUpdate = false;
-  }, (err) => {
-    console.error(err);
-    setSyncStatus('err', '⚠ Koneksi terputus');
-  });
-}
-
-const bootScreen = document.getElementById('bootScreen');
-const loginScreen = document.getElementById('loginScreen');
-const appShell = document.getElementById('appShell');
-const loginForm = document.getElementById('loginForm');
-const loginErr = document.getElementById('loginErr');
-const loginBtn = document.getElementById('loginBtn');
-
-onAuthStateChanged(auth, async (user) => {
-  bootScreen.classList.add('hidden');
-  if (user) {
-    loginScreen.classList.add('hidden');
-    appShell.classList.remove('hidden');
-    await startCloudSync(user);
-  } else {
-    if (unsubscribeDoc) { unsubscribeDoc(); unsubscribeDoc = null; }
-    currentUser = null;
-    appShell.classList.add('hidden');
-    loginScreen.classList.remove('hidden');
-  }
-});
-
-loginForm.onsubmit = async (e) => {
-  e.preventDefault();
-  loginErr.classList.add('hidden');
-  loginBtn.disabled = true;
-  loginBtn.textContent = 'Memeriksa akun...';
-  const f = new FormData(loginForm);
-  try {
-    await signInWithEmailAndPassword(auth, f.get('email').trim(), f.get('password'));
-  } catch (err) {
-    loginErr.textContent = 'Email atau password salah. Pastikan akun sudah dibuat di Firebase Authentication.';
-    loginErr.classList.remove('hidden');
-  } finally {
-    loginBtn.disabled = false;
-    loginBtn.textContent = 'Masuk & Sinkronkan';
-  }
-};
-
-document.getElementById('logoutBtn').onclick = async () => {
-  if (!confirm('Keluar dari akun GloveTrack pada perangkat ini?')) return;
-  await signOut(auth);
-};
-
-document.getElementById('fsBtn').onclick = () => {
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen?.().catch(() => {});
-  } else {
-    document.exitFullscreen?.().catch(() => {});
-  }
-};
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2600)}
@@ -617,16 +559,158 @@ async function deleteTransaction(txId) {
  toast('Transaksi dihapus & stok telah dikembalikan');
 }
 
-function exportCSV(){let rows=[['Tanggal','Aktivitas','Karyawan','Jenis','Jumlah','Catatan'],...db.history.map(x=>[fmt(x.date),displayKind(x),x.person||'',x.typeName||'',x.qty||1,x.note||''])];let csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('
-');download(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}),'glovetrack-riwayat.csv')}
+function exportCSV(){let rows=[['Tanggal','Aktivitas','Karyawan','Jenis','Jumlah','Catatan'],...db.history.map(x=>[fmt(x.date),displayKind(x),x.person||'',x.typeName||'',x.qty||1,x.note||''])];let csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),'glovetrack-riwayat.csv')}
 function backupPage(){content.innerHTML=heading('Backup & Restore','Simpan salinan data sebagai JSON atau pulihkan dari file backup.')+`<div class="two-col"><div class="panel"><h3>Backup Data</h3><p class="muted">Unduh seluruh data karyawan, jenis sarung tangan, stok, transaksi, dan pengaturan.</p><button class="btn cyan" onclick="backup()">⇩ Unduh Backup JSON</button></div><div class="panel"><h3>Restore Data</h3><p class="muted">Memuat data dari file JSON GloveTrack. Data di cloud saat ini akan digantikan.</p><div class="field"><input type="file" id="restoreFile" accept=".json,application/json"></div><p><button class="btn" onclick="restore()">Pulihkan Data</button></p></div></div><div class="notice" style="margin-top:16px">Data Anda sudah tersinkron otomatis ke Firebase Cloud. Gunakan fitur backup JSON ini sebagai cadangan arsip tambahan.</div>`}
 function download(blob,name){let a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
 function backup(){download(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),'glovetrack-backup-'+new Date().toISOString().slice(0,10)+'.json');toast('Backup JSON dibuat')}
 function restore(){let f=document.getElementById('restoreFile').files[0];if(!f){toast('Pilih file backup terlebih dahulu');return}let r=new FileReader();r.onload=async ()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.employees)||!Array.isArray(x.types)||!Array.isArray(x.history))throw Error();if(!confirm('Ganti seluruh data saat ini di cloud dengan isi backup?'))return;db=normalizeDb(x);await save();nav('dashboard');toast('Data berhasil dipulihkan & disinkronkan')}catch(e){toast('File backup tidak valid')}};r.readAsText(f)}
-function settingsPage(){content.innerHTML=heading('Pengaturan','Atur periode reset kuota penukaran.')+`<div class="panel form-panel"><div class="notice">Reset periode mengembalikan kuota Penukaran semua karyawan menjadi 0/3. Setiap reset ketiga, jatah Tanpa penukaran tersedia kembali.</div><h3>Periode Penukaran</h3><p class="muted">Periode aktif: <b>${db.period}</b> • Total reset tercatat: <b>${db.resetCount||0}</b></p><button class="btn cyan" onclick="resetPeriod()">↻ Mulai Periode Reset Berikutnya</button><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Identitas & Sinkronisasi</h3><p class="muted">GloveTrack — PRA INSTALLED</p><p class="muted">Akun aktif: <b>${esc(currentUser?.email || '-')}</b></p><p class="muted">Penyimpanan: Firebase Firestore Cloud (Sinkronisasi otomatis antarperangkat).</p></div>`}
+function settingsPage(){content.innerHTML=heading('Pengaturan','Atur periode reset kuota penukaran.')+`<div class="panel form-panel"><div class="notice">Reset periode mengembalikan kuota Penukaran semua karyawan menjadi 0/3. Setiap reset ketiga, jatah Tanpa penukaran tersedia kembali.</div><h3>Periode Penukaran</h3><p class="muted">Periode aktif: <b>${db.period}</b> • Total reset tercatat: <b>${db.resetCount||0}</b></p><button class="btn cyan" onclick="resetPeriod()">↻ Mulai Periode Reset Berikutnya</button><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>Identitas & Sinkronisasi</h3><p class="muted">GloveTrack — PRA INSTALLED</p><p class="muted">Akun aktif: <b>${esc(currentUser?.email || (isOfflineLocal ? 'Mode Lokal (Offline)' : '-'))}</b></p><p class="muted">Penyimpanan: ${isOfflineLocal ? 'LocalStorage Perangkat (Mode Offline)' : 'Firebase Firestore Cloud (Sinkronisasi otomatis antarperangkat)'}.</p></div>`}
 async function resetPeriod(){if(!confirm('Mulai periode baru? Kuota Penukaran semua karyawan akan direset.'))return;db.period=(db.period||1)+1;db.resetCount=(db.resetCount||0)+1;db.employees.forEach(e=>{e.normalUsed=0;if(db.resetCount%3===0)e.exceptionUsed=false});db.history.push({id:id(),kind:'Reset periode',date:new Date().toISOString(),qty:0,status:'Berhasil',note:'Periode '+db.period});await save();settingsPage();toast('Periode baru dimulai')}
 function render(){({dashboard,stock:stockPage,exchange:exchangePage,employees:employeesPage,types:typesPage,history:historyPage,backup:backupPage,settings:settingsPage}[page]||dashboard)()}
 window.go=nav;window.closeModal=closeModal;window.setQuotaGroup=setQuotaGroup;window.employeeForm=employeeForm;window.deleteEmployee=deleteEmployee;window.deleteTransaction=deleteTransaction;window.typeForm=typeForm;window.toggleType=toggleType;window.backup=backup;window.restore=restore;window.resetPeriod=resetPeriod;window.exportCSV=exportCSV;
+
+document.getElementById('fsBtn').onclick = () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+};
+
+document.getElementById('logoutBtn').onclick = async () => {
+  if (isOfflineLocal) {
+    isOfflineLocal = false;
+    showLoginScreen();
+    return;
+  }
+  if (!confirm('Keluar dari akun GloveTrack pada perangkat ini?')) return;
+  if (cloudSignOutFn) {
+    await cloudSignOutFn();
+  } else {
+    showLoginScreen();
+  }
+};
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCQZB5EwbiIAVl9ckEkjLs7zbTCQcZFaMY",
+  authDomain: "glove-track.firebaseapp.com",
+  projectId: "glove-track",
+  storageBucket: "glove-track.firebasestorage.app",
+  messagingSenderId: "1093124270866",
+  appId: "1:1093124270866:web:1c52aaa8d4e62be05e21cb",
+  measurementId: "G-VYEPX97MSV"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const firestore = getFirestore(app);
+
+let unsubscribeDoc = null;
+let isRemoteUpdate = false;
+
+cloudSaveFn = async () => {
+  if (!currentUser || isRemoteUpdate || isOfflineLocal) return;
+  setSyncStatus('syncing', '↻ Menyinkronkan...');
+  try {
+    const userDocRef = doc(firestore, 'glovetrack_users', currentUser.uid);
+    await setDoc(userDocRef, { ...db, updatedAt: new Date().toISOString() });
+    setSyncStatus('', '● Cloud Sinkron');
+  } catch (err) {
+    console.error(err);
+    setSyncStatus('err', '⚠ Offline / Gagal Sync');
+    toast('Tersimpan lokal, gagal sinkron ke cloud');
+  }
+};
+
+cloudSignOutFn = async () => {
+  await signOut(auth);
+};
+
+async function startCloudSync(user) {
+  currentUser = user;
+  isOfflineLocal = false;
+  const userDocRef = doc(firestore, 'glovetrack_users', user.uid);
+  setSyncStatus('syncing', '↻ Memuat data...');
+
+  try {
+    const snap = await Promise.race([
+      getDoc(userDocRef),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000))
+    ]);
+    if (!snap.exists()) {
+      let localRaw = null;
+      try { localRaw = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+      db = normalizeDb(localRaw);
+      await setDoc(userDocRef, { ...db, updatedAt: new Date().toISOString() });
+    } else {
+      db = normalizeDb(snap.data());
+      localStorage.setItem(KEY, JSON.stringify(db));
+    }
+    setSyncStatus('', '● Cloud Sinkron');
+    render();
+  } catch (e) {
+    console.error(e);
+    setSyncStatus('err', '⚠ Mode Lokal (Sync lambat)');
+    render();
+  }
+
+  if (unsubscribeDoc) unsubscribeDoc();
+  unsubscribeDoc = onSnapshot(userDocRef, (snapshot) => {
+    if (!snapshot.exists()) return;
+    isRemoteUpdate = true;
+    db = normalizeDb(snapshot.data());
+    localStorage.setItem(KEY, JSON.stringify(db));
+    setSyncStatus('', '● Cloud Sinkron');
+    render();
+    isRemoteUpdate = false;
+  }, (err) => {
+    console.error(err);
+    setSyncStatus('err', '⚠ Koneksi terputus');
+  });
+}
+
+const loginForm = document.getElementById('loginForm');
+const loginErr = document.getElementById('loginErr');
+const loginBtn = document.getElementById('loginBtn');
+
+onAuthStateChanged(auth, async (user) => {
+  authResolved = true;
+  if (isOfflineLocal && !user) return;
+  bootScreen.classList.add('hidden');
+  if (user) {
+    loginScreen.classList.add('hidden');
+    appShell.classList.remove('hidden');
+    await startCloudSync(user);
+  } else {
+    if (unsubscribeDoc) { unsubscribeDoc(); unsubscribeDoc = null; }
+    currentUser = null;
+    appShell.classList.add('hidden');
+    loginScreen.classList.remove('hidden');
+  }
+});
+
+loginForm.onsubmit = async (e) => {
+  e.preventDefault();
+  loginErr.classList.add('hidden');
+  loginBtn.disabled = true;
+  loginBtn.textContent = 'Memeriksa akun...';
+  const f = new FormData(loginForm);
+  try {
+    await signInWithEmailAndPassword(auth, f.get('email').trim(), f.get('password'));
+  } catch (err) {
+    loginErr.textContent = 'Email atau password salah, atau koneksi ke Firebase terhambat.';
+    loginErr.classList.remove('hidden');
+  } finally {
+    loginBtn.disabled = false;
+    loginBtn.textContent = 'Masuk & Sinkronkan';
+  }
+};
 </script>
 
 <script>
