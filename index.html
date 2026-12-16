@@ -258,7 +258,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{mi
 </div>
 
 <script>
-const APP_VERSION = 'v12.7';
+const APP_VERSION = 'v12.8';
 const KEY = 'pra_installed_glove_manager_v1';
 const SEEN_VER_KEY = 'pra_installed_seen_version';
 const id = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -365,6 +365,10 @@ function enterLocalOfflineMode(statusText = '● Mode Lokal') {
 
 
 const CHANGELOG_BY_VERSION = {
+  'v12.8': [
+    'Memperbaiki perhitungan Pasang Ditukarkan agar hanya menghitung transaksi penukaran dengan sarung tangan lama.',
+    'Pengambilan bebas dan aktivitas tanpa penukaran tidak lagi menambah angka Pasang Ditukarkan.'
+  ],
   'v12.7': [
     'Merapikan tampilan Kelola Kelompok menjadi grid kartu modern dengan tombol Ubah dan Hapus yang lebih proporsional.',
     'Memperjelas hierarki kartu Daftar Karyawan dan lencana nama kelompok.'
@@ -522,7 +526,7 @@ function heading(title,sub,action=''){return `<div class="page-title"><div><h1>$
 function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${headers.length}" class="empty">Belum ada data.</td></tr>`}</tbody></table></div>`}
 
 function dashboard(){
-let total=db.types.reduce((a,t)=>a+(+t.stock||0),0),active=db.employees.length,tx=db.history.length,ex=db.history.filter(x=>x.kind==='Penukaran'||x.kind==='Pengambilan'||x.kind==='Pengambilan bebas'||x.kind==='Tanpa penukaran'||String(x.kind||'').startsWith('Penukaran')).reduce((a,x)=>a+(+x.qty||1),0);
+let total=db.types.reduce((a,t)=>a+(+t.stock||0),0),active=db.employees.length,tx=db.history.length,ex=db.history.filter(x=>x.mode==='normal'||(!x.mode&&(x.kind==='Penukaran'||x.kind==='Penukaran normal'))).reduce((a,x)=>a+(+x.qty||1),0);
 let recent=[...db.history].reverse().slice(0,6);
 let maxStock=Math.max(1,...db.types.map(t=>+t.stock||0));
 let stock=db.types.map(t=>`<div class="stock-row"><span>${esc(t.name)}</span><b>${t.stock} pasang</b><div class="track"><span style="width:${Math.min(100,Math.max(2,(t.stock/maxStock)*100))}%"></span></div></div>`).join('')||'<div class="empty">Belum ada jenis sarung tangan.</div>';
